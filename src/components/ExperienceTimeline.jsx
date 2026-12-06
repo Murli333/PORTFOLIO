@@ -23,7 +23,7 @@ const skills = {
 const stats = [
   { label: 'LeetCode Problems Solved', value: '800+', link: 'https://leetcode.com/u/Murli_mishra111/' },
   { label: 'LeetCode Global Ranking', value: 'Top 37%', link: 'https://leetcode.com/u/Murli_mishra111/' },
-  { label: 'HackerRank (Python, Problem Solving, C++)', value: '4★' }
+  { label: 'HackerRank (Python, Problem Solving, C++)', value: '4★', link: 'https://www.hackerrank.com/profile/ai1b_111' }
 ];
 
 const certifications = [
@@ -33,15 +33,18 @@ const certifications = [
   },
   {
     issuer: 'AWS Academy Graduate',
-    title: 'Machine Learning Foundations (AWS Badge)'
+    title: 'Machine Learning Foundations (AWS Badge)',
+    link: 'https://www.credly.com/badges/76723196-b7b3-497f-80d2-dfe27420d09b/public_url'
   },
   {
     issuer: 'HackerRank',
-    title: 'Python (Basic)'
+    title: 'Python (Basic)',
+    link: 'https://www.hackerrank.com/profile/ai1b_111'
   },
   {
     issuer: 'Udemy',
-    title: 'C Programming'
+    title: 'C Programming',
+    link: 'https://ude.my/UC-5ed4c7ef-8f6c-4df4-8a94-4458a0da1c67'
   }
 ];
 
@@ -147,7 +150,12 @@ const ExperienceTimeline = () => {
               <ul style={styles.certList}>
                 {certifications.map((cert, i) => (
                   <li key={i} style={styles.certItem}>
-                    <span className="mono" style={styles.certIssuer}>{cert.issuer}:</span> {cert.title}
+                    <span className="mono" style={styles.certIssuer}>{cert.issuer}:</span>{' '}
+                    {cert.link ? (
+                      <a href={cert.link} target="_blank" rel="noopener noreferrer" style={styles.certLink}>
+                        {cert.title} ↗
+                      </a>
+                    ) : cert.title}
                   </li>
                 ))}
               </ul>
@@ -264,6 +272,11 @@ const styles = {
     fontSize: '0.9rem',
     color: 'var(--text-secondary)',
     lineHeight: '1.5',
+  },
+  certLink: {
+    color: 'var(--text-secondary)',
+    textDecoration: 'underline',
+    textUnderlineOffset: '3px',
   },
   certIssuer: {
     color: 'var(--text-primary)',
