@@ -8,7 +8,7 @@ const projects = [
     title: 'PathForge — Career Resilience System',
     category: 'LLM & Semantic Search',
     tech: ['Python', 'Sentence-Transformers', 'FAISS', 'spaCy', 'Google Gemini', 'FastAPI', 'Pandas'],
-    desc: 'Semantic job-matching engine across 6,520 tech listings using Sentence-Transformers & FAISS, a 251-skill/135-role demand graph, Google Gemini AI-exposure scoring, and FastAPI roadmaps.',
+    desc: 'Semantic job-matching engine that matches resumes against 6,520 tech listings using Sentence-Transformers & FAISS, with a spaCy skill extractor (251 skills, 21 categories), skill-gap roadmaps, Google Gemini AI-exposure resilience scores, and FastAPI endpoints.',
     span: 'col-span-2 row-span-2',
     github: 'https://github.com/Murli333',
     link: '#',
