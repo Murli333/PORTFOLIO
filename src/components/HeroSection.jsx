@@ -19,7 +19,7 @@ const HeroSection = () => {
             style={styles.badge}
           >
             <span style={styles.badgeDot}></span>
-            <span className="mono" style={{ fontSize: '0.8rem' }}>AVAILABLE FOR WORK</span>
+            <span className="mono" style={{ fontSize: '0.8rem' }}>KANPUR, INDIA • B.TECH CS (AI) &apos;28</span>
           </motion.div>
         </div>
 
@@ -31,8 +31,8 @@ const HeroSection = () => {
               transition={{ duration: 0.8, delay: 0.2 }}
               style={styles.title}
             >
-              Building the future of <br/> 
-              <span style={styles.highlight}>Machine Learning</span>
+              Building practical <br/> 
+              <span style={styles.highlight}>AI &amp; LLM Solutions</span>
             </motion.h1>
             
             <motion.p
@@ -41,7 +41,7 @@ const HeroSection = () => {
               transition={{ duration: 0.8, delay: 0.4 }}
               style={styles.subtitle}
             >
-              I'm Murlidhar Mishra, an AI Engineer blending strong technical fundamentals in NLP and regression pipelines with full-stack application development.
+              I&apos;m Murlidhar Mishra, a B.Tech Computer Science (AI) student (CGPA 8.39, Expected 2028) focused on software development, machine learning, NLP, and LLM-based applications that solve real-world problems.
             </motion.p>
             
             <motion.div

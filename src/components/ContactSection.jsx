@@ -1,6 +1,6 @@
 import React, { useState } from 'react';
 import { motion } from 'framer-motion';
-import { FaGithub, FaLinkedin, FaEnvelope } from 'react-icons/fa';
+import { FaGithub, FaLinkedin, FaEnvelope, FaPhone, FaMapMarkerAlt } from 'react-icons/fa';
 
 const InputField = ({ placeholder, type = 'text', isTextarea = false }) => {
   const [isFocused, setIsFocused] = useState(false);
@@ -80,6 +80,12 @@ const ContactSection = () => {
             Send Message
           </motion.button>
         </form>
+
+        <div style={styles.contactMeta} className="mono">
+          <span style={styles.metaItem}><FaMapMarkerAlt size={14} /> Kanpur, India</span>
+          <a href="tel:+919305693867" style={styles.metaItem}><FaPhone size={13} /> +91 93056 93867</a>
+          <a href="mailto:mishramurli76@gmail.com" style={styles.metaItem}><FaEnvelope size={14} /> mishramurli76@gmail.com</a>
+        </div>
 
         <div style={styles.socials}>
           <SocialIcon href="mailto:mishramurli76@gmail.com" icon={<FaEnvelope size={26} />} />
@@ -166,6 +172,20 @@ const styles = {
     fontWeight: '600',
     cursor: 'pointer',
     marginTop: '10px',
+  },
+  contactMeta: {
+    display: 'flex',
+    flexWrap: 'wrap',
+    justifyContent: 'center',
+    gap: '16px 24px',
+    marginBottom: '28px',
+    fontSize: '0.8rem',
+    color: 'var(--text-secondary)',
+  },
+  metaItem: {
+    display: 'inline-flex',
+    alignItems: 'center',
+    gap: '6px',
   },
   socials: {
     display: 'flex',

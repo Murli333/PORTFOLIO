@@ -5,10 +5,10 @@ import { FaGithub, FaExternalLinkAlt } from 'react-icons/fa';
 const projects = [
   {
     id: 1,
-    title: 'ResumeV2 — AI ATS',
-    category: 'NLP Pipeline',
-    tech: ['Python', 'Scikit-learn', 'NLTK', 'Streamlit'],
-    desc: 'ATS-style screening & job recommendation system using TF-IDF and SVM text classification.',
+    title: 'PathForge — Career Resilience System',
+    category: 'LLM & Semantic Search',
+    tech: ['Python', 'Sentence-Transformers', 'FAISS', 'spaCy', 'Google Gemini', 'FastAPI', 'Pandas'],
+    desc: 'Semantic job-matching engine across 6,520 tech listings using Sentence-Transformers & FAISS, a 251-skill/135-role demand graph, Google Gemini AI-exposure scoring, and FastAPI roadmaps.',
     span: 'col-span-2 row-span-2',
     github: 'https://github.com/Murli333',
     link: '#',
@@ -16,36 +16,25 @@ const projects = [
   },
   {
     id: 2,
-    title: 'CineMatch',
-    category: 'Recommendation Engine',
-    tech: ['Cosine Similarity', 'TMDB API'],
-    desc: 'Vectorized metadata from 5,000+ movies to rank similarities and deliver live recommendations.',
+    title: 'Agentic AI Chatbot Framework (Ongoing)',
+    category: 'Local LLM Inference',
+    tech: ['Python', 'Hugging Face Transformers', 'TinyLlama', 'PyTorch', 'Accelerate'],
+    desc: 'Local conversational AI framework powered by TinyLlama-1.1B-Chat with GPU-accelerated inference via PyTorch and Accelerate for offline LLM execution.',
     span: 'col-span-1 row-span-2',
-    github: 'https://github.com/Murli333',
-    link: 'https://share.streamlit.io/-/auth/app?redirect_uri=https%3A%2F%2Fcinematch21333.streamlit.app%2F',
-    image: '/proj2.jpg'
-  },
-  {
-    id: 3,
-    title: 'Resume Screening',
-    category: 'Text Classification',
-    tech: ['Naive Bayes', 'SVM'],
-    desc: 'Automated NLP pipeline to categorize resumes.',
-    span: 'col-span-1 row-span-1',
     github: 'https://github.com/Murli333',
     link: '#',
     image: '/proj3.jpg'
   },
   {
-    id: 4,
-    title: 'House Price Predictor',
-    category: 'Regression',
-    tech: ['NumPy', 'Pandas'],
-    desc: 'On-the-fly predictions deployed behind a Streamlit UI.',
-    span: 'col-span-2 row-span-1',
+    id: 3,
+    title: 'CineMatch — Movie Recommendation System',
+    category: 'Recommendation Engine',
+    tech: ['Python', 'Scikit-learn', 'TF-IDF', 'CountVectorizer', 'TMDB API'],
+    desc: 'Content-based recommendation engine across 5,000 movies using TF-IDF, CountVectorizer, and cosine similarity with live TMDB API details and posters.',
+    span: 'col-span-3 row-span-1',
     github: 'https://github.com/Murli333',
-    link: '#',
-    image: '/proj4.jpg'
+    link: 'https://share.streamlit.io/-/auth/app?redirect_uri=https%3A%2F%2Fcinematch21333.streamlit.app%2F',
+    image: '/proj2.jpg'
   }
 ];
 
@@ -238,7 +227,7 @@ const styles = {
     marginBottom: '20px',
     color: 'var(--text-secondary)',
     display: '-webkit-box',
-    WebkitLineClamp: 2,
+    WebkitLineClamp: 3,
     WebkitBoxOrient: 'vertical',
     overflow: 'hidden',
   },

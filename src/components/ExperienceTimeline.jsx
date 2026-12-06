@@ -2,16 +2,47 @@ import React from 'react';
 import { motion } from 'framer-motion';
 
 const skills = {
-  Languages: ['Python', 'C++', 'C', 'JavaScript', 'HTML', 'CSS'],
-  'ML / Data Science': ['Scikit-learn', 'TensorFlow', 'NLTK', 'NLP', 'NumPy', 'Pandas', 'Matplotlib'],
-  'Web / Backend': ['Node.js', 'Express.js', 'MongoDB', 'Streamlit'],
-  Tools: ['Git', 'SQL', 'Jupyter Notebook']
+  Languages: ['Python', 'C++', 'JavaScript', 'HTML', 'CSS'],
+  'LLM & Generative AI': [
+    'LangChain',
+    'Hugging Face Transformers',
+    'Google Gemini API',
+    'Sentence-Transformers',
+    'Text Embeddings',
+    'FAISS Vector Search',
+    'TinyLlama',
+    'Prompt Engineering',
+    'Agentic AI Workflows'
+  ],
+  'ML & Data Science': ['PyTorch', 'Scikit-learn', 'TensorFlow', 'NumPy', 'Pandas', 'Matplotlib', 'NLP (NLTK, spaCy)', 'TF-IDF', 'FAISS'],
+  'Web & Backend': ['Node.js', 'Express.js', 'MongoDB', 'FastAPI', 'REST APIs'],
+  'Core CS': ['DBMS', 'Data Structures & Algorithms', 'OOP'],
+  'Tools & Platforms': ['Git', 'GitHub', 'VS Code', 'Jupyter Notebook', 'Streamlit', 'Google Colab']
 };
 
 const stats = [
-  { label: 'LeetCode Problems', value: '650+', link: 'https://leetcode.com/u/Murli_mishra111/' },
-  { label: 'Global Ranking', value: 'Top 37%', link: 'https://leetcode.com/u/Murli_mishra111/' },
-  { label: 'HackerRank Rating', value: '4★' }
+  { label: 'LeetCode Problems Solved', value: '800+', link: 'https://leetcode.com/u/Murli_mishra111/' },
+  { label: 'LeetCode Global Ranking', value: 'Top 37%', link: 'https://leetcode.com/u/Murli_mishra111/' },
+  { label: 'HackerRank (Python, Problem Solving, C++)', value: '4★' }
+];
+
+const certifications = [
+  {
+    issuer: 'Coursera',
+    title: 'Supervised Machine Learning; Advanced Learning Algorithms; Unsupervised Learning, Recommenders & Reinforcement Learning'
+  },
+  {
+    issuer: 'AWS Academy Graduate',
+    title: 'Machine Learning Foundations (AWS Badge)'
+  },
+  {
+    issuer: 'HackerRank',
+    title: 'Python (Basic)'
+  },
+  {
+    issuer: 'Udemy',
+    title: 'C Programming'
+  }
 ];
 
 const ExperienceTimeline = () => {
@@ -99,9 +130,27 @@ const ExperienceTimeline = () => {
               style={{ ...styles.statCard, ...styles.eduCard }}
             >
               <div style={styles.eduLabel} className="mono">EDUCATION</div>
-              <h3 style={styles.eduTitle}>B.Tech, Computer Science</h3>
+              <h3 style={styles.eduTitle}>B.Tech, Computer Science (AI)</h3>
               <p style={styles.eduSchool}>Pranveer Singh Institute of Technology</p>
               <p style={styles.eduMeta} className="mono">Expected 2028 | CGPA: 8.39</p>
+            </motion.div>
+
+            <motion.div
+              initial={{ opacity: 0, x: 30 }}
+              whileInView={{ opacity: 1, x: 0 }}
+              viewport={{ once: true }}
+              transition={{ delay: 0.4 }}
+              className="glass-panel"
+              style={styles.certCard}
+            >
+              <div style={styles.eduLabel} className="mono">CERTIFICATIONS &amp; COURSEWORK</div>
+              <ul style={styles.certList}>
+                {certifications.map((cert, i) => (
+                  <li key={i} style={styles.certItem}>
+                    <span className="mono" style={styles.certIssuer}>{cert.issuer}:</span> {cert.title}
+                  </li>
+                ))}
+              </ul>
             </motion.div>
           </div>
         </div>
@@ -198,6 +247,27 @@ const styles = {
   eduMeta: {
     fontSize: '0.85rem',
     color: 'rgba(255,255,255,0.5)',
+  },
+  certCard: {
+    padding: '28px 30px',
+    display: 'flex',
+    flexDirection: 'column',
+    gap: '10px',
+  },
+  certList: {
+    listStyle: 'none',
+    display: 'flex',
+    flexDirection: 'column',
+    gap: '10px',
+  },
+  certItem: {
+    fontSize: '0.9rem',
+    color: 'var(--text-secondary)',
+    lineHeight: '1.5',
+  },
+  certIssuer: {
+    color: 'var(--text-primary)',
+    fontSize: '0.85rem',
   }
 };
 
