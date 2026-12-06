@@ -1,249 +1,228 @@
-import React, { useRef } from 'react';
-import { motion, useMotionValue, useSpring, useTransform } from 'framer-motion';
-import { FaGithub, FaExternalLinkAlt } from 'react-icons/fa';
+import React, { useEffect, useRef, useState } from 'react';
+import { motion, useInView, animate } from 'framer-motion';
+import { FaGithub } from 'react-icons/fa';
+import { FiArrowUpRight } from 'react-icons/fi';
+import './ProjectGallery.css';
 
 const projects = [
   {
-    id: 1,
-    title: 'PathForge — Career Resilience System',
+    id: '01',
+    codename: 'PATHFORGE',
+    title: 'PathForge',
+    subtitle: 'Career Resilience System',
     category: 'LLM & Semantic Search',
-    tech: ['Python', 'Sentence-Transformers', 'FAISS', 'spaCy', 'Google Gemini', 'FastAPI', 'Pandas'],
+    status: { label: 'Shipped', tone: 'done' },
     desc: 'Semantic job-matching engine that matches resumes against 6,520 tech listings using Sentence-Transformers & FAISS, with a spaCy skill extractor (251 skills, 21 categories), skill-gap roadmaps, Google Gemini AI-exposure resilience scores, and FastAPI endpoints.',
-    span: 'col-span-2 row-span-2',
+    metrics: [
+      { value: 6520, label: 'job listings indexed' },
+      { value: 251, label: 'skills extracted' },
+      { value: 21, label: 'skill categories' }
+    ],
+    pipeline: ['resume.pdf', 'spaCy', 'Sentence-Transformers', 'FAISS', 'Gemini', 'FastAPI'],
+    tech: ['Python', 'Sentence-Transformers', 'FAISS', 'spaCy', 'Google Gemini', 'FastAPI', 'Pandas'],
     github: 'https://github.com/Murli333',
-    link: '#',
+    link: null,
     image: '/proj1.jpg'
   },
   {
-    id: 2,
-    title: 'Agentic AI Chatbot Framework (Ongoing)',
+    id: '02',
+    codename: 'LOCAL-AGENT',
+    title: 'Agentic AI Chatbot',
+    subtitle: 'Offline LLM Framework',
     category: 'Local LLM Inference',
-    tech: ['Python', 'Hugging Face Transformers', 'TinyLlama', 'PyTorch', 'Accelerate'],
+    status: { label: 'In progress', tone: 'wip' },
     desc: 'Local conversational AI framework powered by TinyLlama-1.1B-Chat with GPU-accelerated inference via PyTorch and Accelerate for offline LLM execution.',
-    span: 'col-span-1 row-span-2',
+    metrics: [
+      { value: 1.1, decimals: 1, suffix: 'B', label: 'model parameters' },
+      { value: 100, suffix: '%', label: 'runs offline' }
+    ],
+    pipeline: ['prompt', 'Tokenizer', 'TinyLlama-1.1B', 'Accelerate · GPU', 'response'],
+    tech: ['Python', 'Hugging Face Transformers', 'TinyLlama', 'PyTorch', 'Accelerate'],
     github: 'https://github.com/Murli333',
-    link: '#',
+    link: null,
     image: '/proj3.jpg'
   },
   {
-    id: 3,
-    title: 'CineMatch — Movie Recommendation System',
+    id: '03',
+    codename: 'CINEMATCH',
+    title: 'CineMatch',
+    subtitle: 'Movie Recommendation System',
     category: 'Recommendation Engine',
-    tech: ['Python', 'Scikit-learn', 'TF-IDF', 'CountVectorizer', 'TMDB API'],
+    status: { label: 'Live', tone: 'live' },
     desc: 'Content-based recommendation engine across 5,000 movies using TF-IDF, CountVectorizer, and cosine similarity with live TMDB API details and posters.',
-    span: 'col-span-3 row-span-1',
+    metrics: [
+      { value: 5000, label: 'movies in catalog' },
+      { value: 1, label: 'live TMDB API feed' }
+    ],
+    pipeline: ['movie.meta', 'CountVectorizer', 'TF-IDF', 'cosine sim', 'TMDB posters'],
+    tech: ['Python', 'Scikit-learn', 'TF-IDF', 'CountVectorizer', 'TMDB API', 'Streamlit'],
     github: 'https://github.com/Murli333',
     link: 'https://share.streamlit.io/-/auth/app?redirect_uri=https%3A%2F%2Fcinematch21333.streamlit.app%2F',
     image: '/proj2.jpg'
   }
 ];
 
-const TiltCard = ({ project }) => {
+const Counter = ({ value, decimals = 0, suffix = '' }) => {
   const ref = useRef(null);
-  const x = useMotionValue(0);
-  const y = useMotionValue(0);
+  const inView = useInView(ref, { once: true, margin: '-80px' });
+  const [display, setDisplay] = useState(0);
 
-  const mouseXSpring = useSpring(x, { stiffness: 400, damping: 30 });
-  const mouseYSpring = useSpring(y, { stiffness: 400, damping: 30 });
+  useEffect(() => {
+    if (!inView) return;
+    const controls = animate(0, value, {
+      duration: 1.6,
+      ease: [0.16, 1, 0.3, 1],
+      onUpdate: (v) => setDisplay(v)
+    });
+    return () => controls.stop();
+  }, [inView, value]);
 
-  const rotateX = useTransform(mouseYSpring, [-0.5, 0.5], ["5deg", "-5deg"]);
-  const rotateY = useTransform(mouseXSpring, [-0.5, 0.5], ["-5deg", "5deg"]);
+  const formatted = decimals
+    ? display.toFixed(decimals)
+    : Math.round(display).toLocaleString('en-US');
 
-  const handleMouseMove = (e) => {
-    if (!ref.current) return;
-    const rect = ref.current.getBoundingClientRect();
-    const width = rect.width;
-    const height = rect.height;
-    const mouseX = e.clientX - rect.left;
-    const mouseY = e.clientY - rect.top;
-    
-    x.set((mouseX / width) - 0.5);
-    y.set((mouseY / height) - 0.5);
-  };
+  return (
+    <span ref={ref}>
+      {formatted}
+      {suffix}
+    </span>
+  );
+};
 
-  const handleMouseLeave = () => {
-    x.set(0);
-    y.set(0);
+const ProjectCase = ({ project, index }) => {
+  const figRef = useRef(null);
+  const flipped = index % 2 === 1;
+
+  const handleMove = (e) => {
+    const el = figRef.current;
+    if (!el) return;
+    const r = el.getBoundingClientRect();
+    el.style.setProperty('--mx', `${((e.clientX - r.left) / r.width) * 100}%`);
+    el.style.setProperty('--my', `${((e.clientY - r.top) / r.height) * 100}%`);
   };
 
   return (
-    <motion.div
-      ref={ref}
-      onMouseMove={handleMouseMove}
-      onMouseLeave={handleMouseLeave}
-      style={{
-        rotateX,
-        rotateY,
-        transformStyle: "preserve-3d",
-      }}
-      className={`glass-panel bento-card ${project.span}`}
-      initial={{ opacity: 0, y: 30 }}
+    <motion.article
+      className={`pc-case ${flipped ? 'pc-case--flip' : ''}`}
+      initial={{ opacity: 0, y: 60 }}
       whileInView={{ opacity: 1, y: 0 }}
-      viewport={{ once: true, margin: "-50px" }}
+      viewport={{ once: true, margin: '-100px' }}
+      transition={{ duration: 0.9, ease: [0.16, 1, 0.3, 1] }}
     >
-      <div style={styles.cardInner}>
-        <div style={styles.imagePlaceholder}>
-          <img src={project.image} alt={project.title} style={styles.projectImage} />
-          <div style={styles.imageOverlay} />
+      <div className="pc-index" aria-hidden="true">
+        <span className="pc-index-num">{project.id}</span>
+        <span className="pc-index-code mono">{project.codename}</span>
+      </div>
+
+      <div className="pc-body">
+        <div className="pc-meta mono">
+          <span className="pc-category">{project.category}</span>
+          <span className={`pc-status pc-status--${project.status.tone}`}>
+            <i /> {project.status.label}
+          </span>
         </div>
-        
-        <div style={styles.cardContent}>
-          <div style={styles.cardHeader}>
-            <div>
-              <p style={styles.category} className="mono">{project.category}</p>
-              <h3 style={styles.cardTitle}>{project.title}</h3>
+
+        <h3 className="pc-title">
+          {project.title}
+          <span className="pc-subtitle">{project.subtitle}</span>
+        </h3>
+
+        <p className="pc-desc">{project.desc}</p>
+
+        <dl className="pc-metrics">
+          {project.metrics.map((m) => (
+            <div key={m.label} className="pc-metric">
+              <dt className="mono">{m.label}</dt>
+              <dd>
+                <Counter value={m.value} decimals={m.decimals} suffix={m.suffix} />
+              </dd>
             </div>
-            <div style={styles.cardLinks}>
-              {project.github && (
-                <a href={project.github} target="_blank" rel="noopener noreferrer" style={styles.iconLink}>
-                  <FaGithub size={18} />
-                </a>
-              )}
-              {project.link !== '#' && (
-                <a href={project.link} target="_blank" rel="noopener noreferrer" style={styles.iconLink}>
-                  <FaExternalLinkAlt size={16} />
-                </a>
-              )}
-            </div>
-          </div>
-          
-          <p style={styles.desc}>{project.desc}</p>
-          
-          <div style={styles.techStack}>
-            {project.tech.map((t, i) => (
-              <span key={i} style={styles.tag} className="mono">{t}</span>
+          ))}
+        </dl>
+
+        <div className="pc-pipeline" aria-label="System pipeline">
+          <span className="pc-pipeline-label mono">// pipeline</span>
+          <ol>
+            {project.pipeline.map((step, i) => (
+              <li
+                key={step}
+                className="mono"
+                style={{ '--i': i, '--n': project.pipeline.length }}
+              >
+                {step}
+              </li>
             ))}
+          </ol>
+        </div>
+
+        <div className="pc-footer">
+          <p className="pc-stack mono">
+            <span>stack:</span> {project.tech.join(' / ')}
+          </p>
+          <div className="pc-actions">
+            {project.github && (
+              <a href={project.github} target="_blank" rel="noopener noreferrer" className="pc-btn mono">
+                <FaGithub size={14} /> source
+              </a>
+            )}
+            {project.link && (
+              <a href={project.link} target="_blank" rel="noopener noreferrer" className="pc-btn pc-btn--solid mono">
+                live demo <FiArrowUpRight size={15} />
+              </a>
+            )}
           </div>
         </div>
       </div>
-    </motion.div>
+
+      <figure className="pc-figure" ref={figRef} onMouseMove={handleMove}>
+        <div className="pc-frame">
+          <img src={project.image} alt={`${project.title} preview`} loading="lazy" />
+          <div className="pc-scan" />
+          <div className="pc-spot" />
+          <span className="pc-corner pc-corner--tl" />
+          <span className="pc-corner pc-corner--tr" />
+          <span className="pc-corner pc-corner--bl" />
+          <span className="pc-corner pc-corner--br" />
+        </div>
+        <figcaption className="mono">
+          <span>FIG.{project.id}</span>
+          <span className="pc-rule" />
+          <span>{project.title.toLowerCase().replace(/\s+/g, '_')}</span>
+        </figcaption>
+      </figure>
+    </motion.article>
   );
 };
 
 const ProjectGallery = () => {
   return (
-    <section style={styles.container} id="work">
-      <motion.h2 
+    <section className="pc-section" id="work">
+      <motion.header
+        className="pc-header"
         initial={{ opacity: 0, y: 30 }}
         whileInView={{ opacity: 1, y: 0 }}
         viewport={{ once: true }}
-        style={styles.heading}
+        transition={{ duration: 0.8 }}
       >
-        Projects
-      </motion.h2>
-      
-      <div className="bento-grid" style={styles.grid}>
-        {projects.map((project) => (
-          <TiltCard key={project.id} project={project} />
+        <p className="pc-eyebrow mono">
+          <span className="pc-dot" /> index of builds — {String(projects.length).padStart(2, '0')} entries
+        </p>
+        <h2 className="pc-heading">
+          Selected <em>work</em>
+        </h2>
+        <p className="pc-lede">
+          Systems I designed end-to-end, from raw data to a working interface.
+          Each one starts with a question and ends in a pipeline.
+        </p>
+      </motion.header>
+
+      <div className="pc-list">
+        {projects.map((project, i) => (
+          <ProjectCase key={project.id} project={project} index={i} />
         ))}
       </div>
     </section>
   );
-};
-
-const styles = {
-  container: {
-    padding: '100px 10%',
-    position: 'relative',
-    zIndex: 1,
-    perspective: "1200px"
-  },
-  heading: {
-    marginBottom: '60px',
-    fontSize: '2.5rem',
-  },
-  grid: {
-    display: 'grid',
-    gridTemplateColumns: 'repeat(3, 1fr)',
-    gridAutoRows: '280px',
-    gap: '24px',
-  },
-  cardInner: {
-    display: 'flex',
-    flexDirection: 'column',
-    height: '100%',
-    borderRadius: '12px',
-    overflow: 'hidden',
-  },
-  imagePlaceholder: {
-    flex: '1 1 auto',
-    position: 'relative',
-    display: 'flex',
-    alignItems: 'center',
-    justifyContent: 'center',
-    borderBottom: '1px solid var(--glass-border)',
-    overflow: 'hidden',
-  },
-  projectImage: {
-    width: '100%',
-    height: '100%',
-    objectFit: 'cover',
-    position: 'absolute',
-    top: 0,
-    left: 0,
-  },
-  imageOverlay: {
-    position: 'absolute',
-    top: 0, left: 0, right: 0, bottom: 0,
-    background: 'linear-gradient(to top, rgba(0,0,0,0.9) 0%, transparent 60%)',
-    zIndex: 1,
-  },
-  cardContent: {
-    padding: '24px',
-    display: 'flex',
-    flexDirection: 'column',
-    justifyContent: 'space-between',
-    backgroundColor: 'rgba(0,0,0,0.4)',
-    flex: '0 0 auto',
-  },
-  cardHeader: {
-    display: 'flex',
-    justifyContent: 'space-between',
-    alignItems: 'flex-start',
-    marginBottom: '12px',
-  },
-  category: {
-    fontSize: '0.75rem',
-    textTransform: 'uppercase',
-    letterSpacing: '0.05em',
-    color: 'var(--accent-light)',
-    marginBottom: '8px',
-  },
-  cardTitle: {
-    fontSize: '1.25rem',
-    color: 'var(--text-primary)',
-  },
-  cardLinks: {
-    display: 'flex',
-    gap: '12px',
-  },
-  iconLink: {
-    color: 'var(--text-secondary)',
-    transition: 'color 0.2s',
-    cursor: 'pointer',
-  },
-  desc: {
-    fontSize: '0.9rem',
-    marginBottom: '20px',
-    color: 'var(--text-secondary)',
-    display: '-webkit-box',
-    WebkitLineClamp: 3,
-    WebkitBoxOrient: 'vertical',
-    overflow: 'hidden',
-  },
-  techStack: {
-    display: 'flex',
-    flexWrap: 'wrap',
-    gap: '8px',
-  },
-  tag: {
-    fontSize: '0.7rem',
-    padding: '4px 8px',
-    backgroundColor: 'var(--glass-bg)',
-    borderRadius: '4px',
-    border: '1px solid var(--glass-border)',
-    color: 'var(--text-secondary)',
-  }
 };
 
 export default ProjectGallery;
