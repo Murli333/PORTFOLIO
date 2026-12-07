@@ -5,6 +5,7 @@ import ProjectGallery from './components/ProjectGallery';
 import ExperienceTimeline from './components/ExperienceTimeline';
 import ContactSection from './components/ContactSection';
 import Preloader from './components/Preloader';
+import VisitCounter from './components/VisitCounter';
 import { motion, useScroll, useTransform, AnimatePresence } from 'framer-motion';
 
 function App() {
@@ -84,6 +85,7 @@ function App() {
               <br/>
               Built with React Three Fiber & Framer Motion.
             </p>
+            <VisitCounter />
           </footer>
         </motion.div>
       )}
