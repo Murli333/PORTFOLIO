@@ -1,16 +1,17 @@
 import React, { useState } from 'react';
 import { motion } from 'framer-motion';
 import { FaGithub, FaLinkedin, FaEnvelope, FaPhone, FaMapMarkerAlt } from 'react-icons/fa';
+import { submitContactMessage } from '../lib/contactService';
 
-const InputField = ({ placeholder, type = 'text', isTextarea = false }) => {
+const InputField = ({ id, name, placeholder, type = 'text', isTextarea = false, value, onChange, disabled }) => {
   const [isFocused, setIsFocused] = useState(false);
-  const [value, setValue] = useState('');
 
   const active = isFocused || value.length > 0;
 
   return (
     <div style={styles.inputContainer}>
       <motion.label
+        htmlFor={id}
         animate={{
           y: active ? -25 : 0,
           scale: active ? 0.85 : 1,
@@ -24,20 +25,28 @@ const InputField = ({ placeholder, type = 'text', isTextarea = false }) => {
       
       {isTextarea ? (
         <textarea
+          id={id}
+          name={name}
           style={{ ...styles.input, minHeight: '120px', resize: 'vertical' }}
           onFocus={() => setIsFocused(true)}
           onBlur={() => setIsFocused(false)}
-          onChange={(e) => setValue(e.target.value)}
+          onChange={onChange}
           value={value}
+          disabled={disabled}
+          required
         />
       ) : (
         <input
+          id={id}
+          name={name}
           type={type}
           style={styles.input}
           onFocus={() => setIsFocused(true)}
           onBlur={() => setIsFocused(false)}
-          onChange={(e) => setValue(e.target.value)}
+          onChange={onChange}
           value={value}
+          disabled={disabled}
+          required
         />
       )}
       
@@ -51,6 +60,39 @@ const InputField = ({ placeholder, type = 'text', isTextarea = false }) => {
 };
 
 const ContactSection = () => {
+  const [formData, setFormData] = useState({ name: '', email: '', message: '' });
+  const [status, setStatus] = useState({ state: 'idle', text: '' });
+
+  const handleChange = (field) => (e) => {
+    setFormData((prev) => ({ ...prev, [field]: e.target.value }));
+    if (status.state !== 'idle') {
+      setStatus({ state: 'idle', text: '' });
+    }
+  };
+
+  const handleSubmit = async (e) => {
+    e.preventDefault();
+    setStatus({ state: 'submitting', text: '' });
+
+    const result = await submitContactMessage(formData);
+
+    if (result.ok) {
+      setFormData({ name: '', email: '', message: '' });
+      setStatus({
+        state: 'success',
+        text: 'Message saved! Thanks for reaching out — I will get back to you soon.'
+      });
+      return;
+    }
+
+    setStatus({
+      state: 'error',
+      text: result.error
+    });
+  };
+
+  const isSubmitting = status.state === 'submitting';
+
   return (
     <section style={styles.container} id="contact">
       <motion.div
@@ -61,24 +103,65 @@ const ContactSection = () => {
         className="glass-panel"
         style={styles.card}
       >
-        <h2 style={{ marginBottom: '20px' }}>Let's Connect</h2>
+        <h2 style={{ marginBottom: '20px' }}>Let&apos;s Connect</h2>
         <p style={{ marginBottom: '40px', color: 'var(--text-secondary)' }}>
           Always open to discussing AI, Machine Learning, and exciting full-stack opportunities.
         </p>
         
-        <form style={styles.form}>
-          <InputField placeholder="Your Name" />
-          <InputField placeholder="Your Email" type="email" />
-          <InputField placeholder="Message" isTextarea={true} />
+        <form style={styles.form} onSubmit={handleSubmit}>
+          <InputField
+            id="contact-name"
+            name="name"
+            placeholder="Your Name"
+            value={formData.name}
+            onChange={handleChange('name')}
+            disabled={isSubmitting}
+          />
+          <InputField
+            id="contact-email"
+            name="email"
+            placeholder="Your Email"
+            type="email"
+            value={formData.email}
+            onChange={handleChange('email')}
+            disabled={isSubmitting}
+          />
+          <InputField
+            id="contact-message"
+            name="message"
+            placeholder="Message"
+            isTextarea={true}
+            value={formData.message}
+            onChange={handleChange('message')}
+            disabled={isSubmitting}
+          />
           
           <motion.button
-            whileHover={{ scale: 1.02, backgroundColor: 'var(--accent-light)' }}
-            whileTap={{ scale: 0.98 }}
-            style={styles.button}
-            type="button"
+            whileHover={isSubmitting ? {} : { scale: 1.02, backgroundColor: 'var(--accent-light)' }}
+            whileTap={isSubmitting ? {} : { scale: 0.98 }}
+            style={{
+              ...styles.button,
+              opacity: isSubmitting ? 0.7 : 1,
+              cursor: isSubmitting ? 'wait' : 'pointer'
+            }}
+            type="submit"
+            disabled={isSubmitting}
           >
-            Send Message
+            {isSubmitting ? 'Sending...' : 'Send Message'}
           </motion.button>
+
+          {status.text && (
+            <p
+              role="status"
+              className="mono"
+              style={{
+                ...styles.statusMsg,
+                color: status.state === 'success' ? '#3ddc97' : '#f5b942'
+              }}
+            >
+              {status.text}
+            </p>
+          )}
         </form>
 
         <div style={styles.contactMeta} className="mono">
@@ -172,6 +255,11 @@ const styles = {
     fontWeight: '600',
     cursor: 'pointer',
     marginTop: '10px',
+  },
+  statusMsg: {
+    fontSize: '0.8rem',
+    lineHeight: '1.5',
+    marginTop: '4px',
   },
   contactMeta: {
     display: 'flex',

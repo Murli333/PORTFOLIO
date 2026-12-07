@@ -1,23 +1,15 @@
+import { getSupabaseConfig, getSupabaseHeaders } from './dbConfig';
+
 const SESSION_KEY = 'portfolio_visit_recorded';
 const LOCAL_STORAGE_KEY = 'portfolio_local_visit_count';
 
-/**
- * Resolve configured database/analytics provider from Vite environment variables.
- */
 function getProviderConfig() {
-  const supabaseUrl = import.meta.env.VITE_SUPABASE_URL?.trim().replace(/\/+$/, '');
-  const supabaseKey = import.meta.env.VITE_SUPABASE_ANON_KEY?.trim();
-  const customEndpoint = import.meta.env.VITE_ANALYTICS_ENDPOINT?.trim().replace(/\/+$/, '');
-
-  const hasValidSupabase =
-    Boolean(supabaseUrl && supabaseKey) &&
-    !supabaseUrl.includes('your-project-ref') &&
-    !supabaseKey.includes('your-supabase-anon-key');
-
-  if (hasValidSupabase) {
-    return { type: 'supabase', url: supabaseUrl, key: supabaseKey };
+  const supabase = getSupabaseConfig();
+  if (supabase) {
+    return { type: 'supabase', ...supabase };
   }
 
+  const customEndpoint = import.meta.env.VITE_ANALYTICS_ENDPOINT?.trim().replace(/\/+$/, '');
   if (customEndpoint) {
     return { type: 'custom', url: customEndpoint };
   }
@@ -26,11 +18,7 @@ function getProviderConfig() {
 }
 
 async function trackWithSupabase({ url, key }, alreadyCounted) {
-  const headers = {
-    apikey: key,
-    Authorization: `Bearer ${key}`,
-    'Content-Type': 'application/json',
-  };
+  const headers = getSupabaseHeaders(key);
 
   if (!alreadyCounted) {
     const res = await fetch(`${url}/rest/v1/rpc/increment_portfolio_visits`, {
