@@ -3,16 +3,19 @@ import { FiEye } from 'react-icons/fi';
 import { recordPortfolioVisit } from '../lib/visitTracker';
 
 const VisitCounter = () => {
-  const [visits, setVisits] = useState(null);
-  const [source, setSource] = useState('local');
+  const [state, setState] = useState({
+    count: null,
+    source: 'local',
+    provider: 'local',
+    fallback: false,
+  });
 
   useEffect(() => {
     let cancelled = false;
 
     recordPortfolioVisit().then((result) => {
       if (cancelled) return;
-      setVisits(result.count);
-      setSource(result.source);
+      setState(result);
     });
 
     return () => {
@@ -20,31 +23,46 @@ const VisitCounter = () => {
     };
   }, []);
 
-  const isLiveDb = source === 'database';
+  if (state.source === 'disabled') {
+    return null;
+  }
+
+  const isLiveDb = state.source === 'database';
+  const badgeLabel = isLiveDb
+    ? state.provider === 'supabase'
+      ? 'DB · SUPABASE'
+      : 'DB · API'
+    : state.fallback
+      ? 'LOCAL FALLBACK'
+      : 'LOCAL';
+
+  const tooltip = isLiveDb
+    ? `Live ${state.provider} visit counter`
+    : state.fallback
+      ? 'Database unreachable — showing local fallback counter'
+      : 'Local preview counter (configure VITE_SUPABASE_URL & VITE_SUPABASE_ANON_KEY for live DB)';
 
   return (
     <div
       className="glass-panel mono"
       style={styles.pill}
-      title={
-        isLiveDb
-          ? 'Live database visit counter'
-          : 'Local preview counter (configure VITE_SUPABASE_URL & VITE_SUPABASE_ANON_KEY for live DB)'
-      }
+      title={tooltip}
+      aria-live="polite"
+      aria-label={`Portfolio visits: ${state.count ?? 'loading'}`}
     >
       <span
         style={{
           ...styles.dot,
-          backgroundColor: isLiveDb ? '#3ddc97' : 'var(--accent-light)',
+          backgroundColor: isLiveDb ? '#3ddc97' : state.fallback ? '#f5b942' : 'var(--accent-light)',
           boxShadow: isLiveDb ? '0 0 8px #3ddc97' : '0 0 8px var(--accent)',
         }}
       />
-      <FiEye size={13} style={{ color: 'var(--accent-light)' }} />
+      <FiEye size={13} style={{ color: 'var(--accent-light)' }} aria-hidden="true" />
       <span style={styles.label}>VISITS</span>
       <span style={styles.value}>
-        {visits === null ? '—' : visits.toLocaleString('en-US')}
+        {state.count === null ? '—' : state.count.toLocaleString('en-US')}
       </span>
-      <span style={styles.mode}>{isLiveDb ? 'DB' : 'LOCAL'}</span>
+      <span style={styles.mode}>{badgeLabel}</span>
     </div>
   );
 };

@@ -1,3 +1,15 @@
+const DEFAULT_TIMEOUT_MS = 5000;
+
+function isValidHttpUrl(value) {
+  if (!value) return false;
+  try {
+    const parsed = new URL(value);
+    return parsed.protocol === 'https:' || parsed.protocol === 'http:';
+  } catch {
+    return false;
+  }
+}
+
 /**
  * Read and validate Supabase configuration from Vite environment variables.
  * Returns null if credentials are missing or still set to placeholder values.
@@ -8,10 +20,35 @@ export function getSupabaseConfig() {
 
   const isConfigured =
     Boolean(url && key) &&
+    isValidHttpUrl(url) &&
     !url.includes('your-project-ref') &&
     !key.includes('your-supabase-anon-key');
 
   return isConfigured ? { url, key } : null;
+}
+
+/**
+ * Read and validate an optional custom REST endpoint from Vite env vars.
+ */
+export function getCustomEndpointConfig(envKey) {
+  const raw = import.meta.env[envKey]?.trim().replace(/\/+$/, '');
+  if (!raw || !isValidHttpUrl(raw) || raw.includes('your-api.example.com')) {
+    return null;
+  }
+  return raw;
+}
+
+export function isVisitTrackingEnabled() {
+  const flag = import.meta.env.VITE_ENABLE_VISIT_TRACKING?.trim().toLowerCase();
+  return flag !== 'false' && flag !== '0';
+}
+
+export function getDbTimeoutMs() {
+  const raw = Number.parseInt(import.meta.env.VITE_DB_TIMEOUT_MS || '', 10);
+  if (Number.isFinite(raw) && raw >= 500 && raw <= 30000) {
+    return raw;
+  }
+  return DEFAULT_TIMEOUT_MS;
 }
 
 export function getSupabaseHeaders(key, extra = {}) {
@@ -21,4 +58,21 @@ export function getSupabaseHeaders(key, extra = {}) {
     'Content-Type': 'application/json',
     ...extra,
   };
+}
+
+/**
+ * Fetch wrapper with an explicit timeout so hanging DB calls fail cleanly.
+ */
+export async function fetchWithTimeout(url, options = {}, timeoutMs = getDbTimeoutMs()) {
+  const controller = new AbortController();
+  const timerId = window.setTimeout(() => controller.abort(), timeoutMs);
+
+  try {
+    return await fetch(url, {
+      ...options,
+      signal: controller.signal,
+    });
+  } finally {
+    window.clearTimeout(timerId);
+  }
 }

@@ -1,4 +1,9 @@
-import { getSupabaseConfig, getSupabaseHeaders } from './dbConfig';
+import {
+  fetchWithTimeout,
+  getCustomEndpointConfig,
+  getSupabaseConfig,
+  getSupabaseHeaders,
+} from './dbConfig';
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
@@ -19,11 +24,11 @@ export async function submitContactMessage({ name, email, message }) {
   }
 
   const supabase = getSupabaseConfig();
-  const customEndpoint = import.meta.env.VITE_CONTACT_ENDPOINT?.trim().replace(/\/+$/, '');
+  const customEndpoint = getCustomEndpointConfig('VITE_CONTACT_ENDPOINT');
 
   try {
     if (supabase) {
-      const res = await fetch(`${supabase.url}/rest/v1/contact_messages`, {
+      const res = await fetchWithTimeout(`${supabase.url}/rest/v1/contact_messages`, {
         method: 'POST',
         headers: getSupabaseHeaders(supabase.key, { Prefer: 'return=minimal' }),
         body: JSON.stringify({
@@ -41,7 +46,7 @@ export async function submitContactMessage({ name, email, message }) {
     }
 
     if (customEndpoint) {
-      const res = await fetch(customEndpoint, {
+      const res = await fetchWithTimeout(customEndpoint, {
         method: 'POST',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({

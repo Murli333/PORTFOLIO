@@ -1,5 +1,6 @@
 -- Portfolio Database Schema (PostgreSQL / Supabase)
--- Run this in your Supabase SQL Editor to enable live visit tracking and "Let's Connect" submissions.
+-- Run this in your Supabase SQL Editor to enable live visit tracking,
+-- per-project case-study analytics, and "Let's Connect" submissions.
 
 -- 1. Portfolio Visit Metrics
 create table if not exists public.portfolio_metrics (
@@ -43,7 +44,50 @@ $$;
 
 grant execute on function public.increment_portfolio_visits() to anon, authenticated;
 
--- 2. "Let's Connect" Contact Messages
+-- 2. Project Case-Study View Analytics
+create table if not exists public.portfolio_project_views (
+  project_id text primary key,
+  view_count bigint not null default 0,
+  updated_at timestamptz not null default now()
+);
+
+alter table public.portfolio_project_views enable row level security;
+
+drop policy if exists "Allow public read of project views" on public.portfolio_project_views;
+create policy "Allow public read of project views"
+  on public.portfolio_project_views
+  for select
+  to anon, authenticated
+  using (true);
+
+create or replace function public.increment_project_view(target_project_id text)
+returns bigint
+language plpgsql
+security definer
+set search_path = public
+as $$
+declare
+  clean_id text := trim(target_project_id);
+  new_count bigint;
+begin
+  if clean_id is null or char_length(clean_id) = 0 or char_length(clean_id) > 64 then
+    raise exception 'Invalid project id';
+  end if;
+
+  insert into public.portfolio_project_views (project_id, view_count, updated_at)
+  values (clean_id, 1, now())
+  on conflict (project_id) do update
+    set view_count = public.portfolio_project_views.view_count + 1,
+        updated_at = now()
+  returning view_count into new_count;
+
+  return new_count;
+end;
+$$;
+
+grant execute on function public.increment_project_view(text) to anon, authenticated;
+
+-- 3. "Let's Connect" Contact Messages
 create table if not exists public.contact_messages (
   id uuid primary key default gen_random_uuid(),
   name text not null check (char_length(trim(name)) between 1 and 120),
