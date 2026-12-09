@@ -79,6 +79,14 @@ export const PROJECTS = [
 
 export const PROJECT_FILTERS = ['All', ...new Set(PROJECTS.map((project) => project.filterTag))];
 
+export const PROJECT_FILTER_COUNTS = PROJECTS.reduce(
+  (counts, project) => {
+    counts[project.filterTag] = (counts[project.filterTag] || 0) + 1;
+    return counts;
+  },
+  { All: PROJECTS.length }
+);
+
 export function filterProjects(activeFilter) {
   if (!activeFilter || activeFilter === 'All') {
     return PROJECTS;

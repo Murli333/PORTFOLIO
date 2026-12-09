@@ -5,6 +5,7 @@ import { recordPortfolioVisit } from '../lib/visitTracker';
 const VisitCounter = () => {
   const [state, setState] = useState({
     count: null,
+    todayCount: null,
     source: 'local',
     provider: 'local',
     fallback: false,
@@ -42,13 +43,18 @@ const VisitCounter = () => {
       ? 'Database unreachable — showing local fallback counter'
       : 'Local preview counter (configure VITE_SUPABASE_URL & VITE_SUPABASE_ANON_KEY for live DB)';
 
+  const hasToday = typeof state.todayCount === 'number';
+  const ariaSummary = hasToday
+    ? `Portfolio visits: ${state.count ?? 'loading'}, today: ${state.todayCount}`
+    : `Portfolio visits: ${state.count ?? 'loading'}`;
+
   return (
     <div
       className="glass-panel mono"
       style={styles.pill}
       title={tooltip}
       aria-live="polite"
-      aria-label={`Portfolio visits: ${state.count ?? 'loading'}`}
+      aria-label={ariaSummary}
     >
       <span
         style={{
@@ -62,6 +68,11 @@ const VisitCounter = () => {
       <span style={styles.value}>
         {state.count === null ? '—' : state.count.toLocaleString('en-US')}
       </span>
+      {hasToday && (
+        <span style={styles.today}>
+          TODAY {state.todayCount.toLocaleString('en-US')}
+        </span>
+      )}
       <span style={styles.mode}>{badgeLabel}</span>
     </div>
   );
@@ -70,6 +81,8 @@ const VisitCounter = () => {
 const styles = {
   pill: {
     display: 'inline-flex',
+    flexWrap: 'wrap',
+    justifyContent: 'center',
     alignItems: 'center',
     gap: '8px',
     padding: '8px 14px',
@@ -89,6 +102,12 @@ const styles = {
   value: {
     color: 'var(--text-primary)',
     fontWeight: '700',
+  },
+  today: {
+    fontSize: '0.68rem',
+    paddingLeft: '8px',
+    borderLeft: '1px solid var(--glass-border-hover)',
+    color: 'var(--text-secondary)',
   },
   mode: {
     fontSize: '0.65rem',

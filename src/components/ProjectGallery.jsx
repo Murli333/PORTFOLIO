@@ -1,8 +1,13 @@
 import React, { useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion, useInView, animate } from 'framer-motion';
 import { FaGithub } from 'react-icons/fa';
-import { FiArrowUpRight, FiMaximize2 } from 'react-icons/fi';
-import { PROJECTS, PROJECT_FILTERS, filterProjects } from '../data/projects';
+import { FiArrowUpRight, FiEye, FiMaximize2 } from 'react-icons/fi';
+import {
+  PROJECTS,
+  PROJECT_FILTERS,
+  PROJECT_FILTER_COUNTS,
+  filterProjects,
+} from '../data/projects';
 import { fetchProjectViewCounts, recordProjectView } from '../lib/visitTracker';
 import ProjectModal from './ProjectModal';
 import './ProjectGallery.css';
@@ -34,14 +39,19 @@ const Counter = ({ value, decimals = 0, suffix = '' }) => {
   );
 };
 
-const ProjectCase = ({ project, index, onInspect }) => {
+const ProjectCase = ({ project, index, viewCount, onInspect }) => {
   const figRef = useRef(null);
   const flipped = index % 2 === 1;
 
   const handleMove = (e) => {
+    if (e.pointerType === 'touch') return;
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+
     const el = figRef.current;
     if (!el) return;
     const r = el.getBoundingClientRect();
+    if (!r.width || !r.height) return;
+
     const px = (e.clientX - r.left) / r.width;
     const py = (e.clientY - r.top) / r.height;
     el.style.setProperty('--mx', `${px * 100}%`);
@@ -53,6 +63,8 @@ const ProjectCase = ({ project, index, onInspect }) => {
   const handleLeave = () => {
     const el = figRef.current;
     if (!el) return;
+    el.style.setProperty('--mx', '50%');
+    el.style.setProperty('--my', '50%');
     el.style.setProperty('--rx', '0deg');
     el.style.setProperty('--ry', '0deg');
   };
@@ -152,8 +164,8 @@ const ProjectCase = ({ project, index, onInspect }) => {
       <figure
         className="pc-figure"
         ref={figRef}
-        onMouseMove={handleMove}
-        onMouseLeave={handleLeave}
+        onPointerMove={handleMove}
+        onPointerLeave={handleLeave}
       >
         <button
           type="button"
@@ -174,6 +186,11 @@ const ProjectCase = ({ project, index, onInspect }) => {
         <figcaption className="mono">
           <span>FIG.{project.id}</span>
           <span className="pc-rule" />
+          {typeof viewCount === 'number' && viewCount > 0 && (
+            <span className="pc-figure-views" title="Case study views">
+              <FiEye size={11} aria-hidden="true" /> {viewCount.toLocaleString('en-US')}
+            </span>
+          )}
           <span>{project.title.toLowerCase().replace(/\s+/g, '_')}</span>
         </figcaption>
       </figure>
@@ -199,6 +216,9 @@ const ProjectGallery = () => {
   }, []);
 
   const visibleProjects = filterProjects(activeFilter);
+  const selectedIndex = selectedProject
+    ? visibleProjects.findIndex((item) => item.slug === selectedProject.slug)
+    : -1;
 
   const handleInspectProject = (project) => {
     setSelectedProject(project);
@@ -210,6 +230,13 @@ const ProjectGallery = () => {
         }));
       }
     });
+  };
+
+  const handleStepProject = (direction) => {
+    if (visibleProjects.length < 2 || selectedIndex < 0) return;
+    const nextIndex =
+      (selectedIndex + direction + visibleProjects.length) % visibleProjects.length;
+    handleInspectProject(visibleProjects[nextIndex]);
   };
 
   return (
@@ -237,6 +264,7 @@ const ProjectGallery = () => {
         <div className="pc-filters" role="group" aria-label="Filter projects by category">
           {PROJECT_FILTERS.map((filterName) => {
             const isActive = activeFilter === filterName;
+            const count = PROJECT_FILTER_COUNTS[filterName] ?? 0;
             return (
               <button
                 key={filterName}
@@ -245,7 +273,8 @@ const ProjectGallery = () => {
                 aria-pressed={isActive}
                 onClick={() => setActiveFilter(filterName)}
               >
-                {filterName}
+                <span>{filterName}</span>
+                <span className="pc-filter-count">{String(count).padStart(2, '0')}</span>
               </button>
             );
           })}
@@ -259,6 +288,7 @@ const ProjectGallery = () => {
               key={project.id}
               project={project}
               index={i}
+              viewCount={viewCounts[project.slug]}
               onInspect={handleInspectProject}
             />
           ))}
@@ -270,6 +300,9 @@ const ProjectGallery = () => {
           <ProjectModal
             project={selectedProject}
             viewCount={viewCounts[selectedProject.slug]}
+            canNavigate={visibleProjects.length > 1 && selectedIndex >= 0}
+            onPrev={() => handleStepProject(-1)}
+            onNext={() => handleStepProject(1)}
             onClose={() => setSelectedProject(null)}
           />
         )}

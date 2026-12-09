@@ -1,10 +1,30 @@
 import React, { useEffect, useRef } from 'react';
 import { motion } from 'framer-motion';
 import { FaGithub } from 'react-icons/fa';
-import { FiArrowUpRight, FiEye, FiX } from 'react-icons/fi';
+import { FiArrowUpRight, FiChevronLeft, FiChevronRight, FiEye, FiX } from 'react-icons/fi';
 
-const ProjectModal = ({ project, viewCount, onClose }) => {
+const FOCUSABLE_SELECTOR =
+  'a[href], button:not([disabled]), textarea:not([disabled]), input:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])';
+
+function getFocusableElements(container) {
+  if (!container) return [];
+  return Array.from(container.querySelectorAll(FOCUSABLE_SELECTOR)).filter(
+    (el) => !el.hasAttribute('aria-hidden') && el.offsetParent !== null
+  );
+}
+
+const ProjectModal = ({
+  project,
+  viewCount,
+  canNavigate = false,
+  onPrev,
+  onNext,
+  onClose,
+}) => {
+  const dialogRef = useRef(null);
   const closeBtnRef = useRef(null);
+  const handlersRef = useRef({ onPrev, onNext, onClose, canNavigate });
+  handlersRef.current = { onPrev, onNext, onClose, canNavigate };
 
   useEffect(() => {
     const previousFocus = document.activeElement;
@@ -14,8 +34,42 @@ const ProjectModal = ({ project, viewCount, onClose }) => {
     closeBtnRef.current?.focus();
 
     const handleKeyDown = (e) => {
+      const { onPrev: prevFn, onNext: nextFn, onClose: closeFn, canNavigate: nav } =
+        handlersRef.current;
+
       if (e.key === 'Escape') {
-        onClose();
+        closeFn?.();
+        return;
+      }
+
+      if (nav && !e.metaKey && !e.ctrlKey && !e.altKey) {
+        if (e.key === 'ArrowLeft') {
+          e.preventDefault();
+          prevFn?.();
+          return;
+        }
+        if (e.key === 'ArrowRight') {
+          e.preventDefault();
+          nextFn?.();
+          return;
+        }
+      }
+
+      if (e.key === 'Tab') {
+        const focusables = getFocusableElements(dialogRef.current);
+        if (focusables.length === 0) {
+          e.preventDefault();
+          return;
+        }
+        const first = focusables[0];
+        const last = focusables[focusables.length - 1];
+        if (e.shiftKey && (document.activeElement === first || !dialogRef.current?.contains(document.activeElement))) {
+          e.preventDefault();
+          last.focus();
+        } else if (!e.shiftKey && document.activeElement === last) {
+          e.preventDefault();
+          first.focus();
+        }
       }
     };
 
@@ -27,7 +81,7 @@ const ProjectModal = ({ project, viewCount, onClose }) => {
         previousFocus.focus();
       }
     };
-  }, [onClose]);
+  }, []);
 
   const formattedViews =
     typeof viewCount === 'number' ? viewCount.toLocaleString('en-US') : '—';
@@ -42,6 +96,7 @@ const ProjectModal = ({ project, viewCount, onClose }) => {
       onClick={onClose}
     >
       <motion.div
+        ref={dialogRef}
         className="pc-modal glass-panel"
         role="dialog"
         aria-modal="true"
@@ -61,15 +116,39 @@ const ProjectModal = ({ project, viewCount, onClose }) => {
               <FiEye size={12} aria-hidden="true" /> {formattedViews} views
             </span>
           </div>
-          <button
-            ref={closeBtnRef}
-            type="button"
-            className="pc-modal-close mono"
-            onClick={onClose}
-            aria-label={`Close ${project.title} details`}
-          >
-            <FiX size={16} aria-hidden="true" /> esc
-          </button>
+          <div className="pc-modal-controls">
+            {canNavigate && (
+              <div className="pc-modal-nav" role="group" aria-label="Browse projects">
+                <button
+                  type="button"
+                  className="pc-modal-nav-btn mono"
+                  onClick={onPrev}
+                  aria-label="Previous project"
+                  title="Previous project (←)"
+                >
+                  <FiChevronLeft size={15} aria-hidden="true" /> prev
+                </button>
+                <button
+                  type="button"
+                  className="pc-modal-nav-btn mono"
+                  onClick={onNext}
+                  aria-label="Next project"
+                  title="Next project (→)"
+                >
+                  next <FiChevronRight size={15} aria-hidden="true" />
+                </button>
+              </div>
+            )}
+            <button
+              ref={closeBtnRef}
+              type="button"
+              className="pc-modal-close mono"
+              onClick={onClose}
+              aria-label={`Close ${project.title} details`}
+            >
+              <FiX size={16} aria-hidden="true" /> esc
+            </button>
+          </div>
         </div>
 
         <div className="pc-modal-grid">

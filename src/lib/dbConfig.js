@@ -61,6 +61,24 @@ export function getSupabaseHeaders(key, extra = {}) {
 }
 
 /**
+ * Resolve the active analytics backend from environment configuration.
+ * Precedence: Supabase REST/RPC -> custom analytics endpoint -> local fallback.
+ */
+export function getAnalyticsProvider() {
+  const supabase = getSupabaseConfig();
+  if (supabase) {
+    return { type: 'supabase', ...supabase };
+  }
+
+  const customEndpoint = getCustomEndpointConfig('VITE_ANALYTICS_ENDPOINT');
+  if (customEndpoint) {
+    return { type: 'custom', url: customEndpoint };
+  }
+
+  return { type: 'local' };
+}
+
+/**
  * Fetch wrapper with an explicit timeout so hanging DB calls fail cleanly.
  */
 export async function fetchWithTimeout(url, options = {}, timeoutMs = getDbTimeoutMs()) {

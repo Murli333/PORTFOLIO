@@ -2,9 +2,15 @@
 -- Run this in your Supabase SQL Editor to enable live visit tracking,
 -- per-project case-study analytics, and "Let's Connect" submissions.
 
--- 1. Portfolio Visit Metrics
+-- 1. Portfolio Visit Metrics (Total + Daily Buckets)
 create table if not exists public.portfolio_metrics (
   id text primary key,
+  visit_count bigint not null default 0,
+  updated_at timestamptz not null default now()
+);
+
+create table if not exists public.portfolio_daily_visits (
+  visit_date date primary key default (now() at time zone 'utc')::date,
   visit_count bigint not null default 0,
   updated_at timestamptz not null default now()
 );
@@ -14,10 +20,18 @@ values ('main', 0)
 on conflict (id) do nothing;
 
 alter table public.portfolio_metrics enable row level security;
+alter table public.portfolio_daily_visits enable row level security;
 
 drop policy if exists "Allow public read of portfolio metrics" on public.portfolio_metrics;
 create policy "Allow public read of portfolio metrics"
   on public.portfolio_metrics
+  for select
+  to anon, authenticated
+  using (true);
+
+drop policy if exists "Allow public read of daily portfolio visits" on public.portfolio_daily_visits;
+create policy "Allow public read of daily portfolio visits"
+  on public.portfolio_daily_visits
   for select
   to anon, authenticated
   using (true);
@@ -30,6 +44,7 @@ set search_path = public
 as $$
 declare
   new_count bigint;
+  today_utc date := (now() at time zone 'utc')::date;
 begin
   insert into public.portfolio_metrics (id, visit_count, updated_at)
   values ('main', 1, now())
@@ -37,6 +52,12 @@ begin
     set visit_count = public.portfolio_metrics.visit_count + 1,
         updated_at = now()
   returning visit_count into new_count;
+
+  insert into public.portfolio_daily_visits (visit_date, visit_count, updated_at)
+  values (today_utc, 1, now())
+  on conflict (visit_date) do update
+    set visit_count = public.portfolio_daily_visits.visit_count + 1,
+        updated_at = now();
 
   return new_count;
 end;
