@@ -4,8 +4,10 @@ import { recordPortfolioVisit } from '../lib/visitTracker';
 
 const VisitCounter = () => {
   const [state, setState] = useState({
+    loading: true,
     count: null,
     todayCount: null,
+    weekCount: null,
     source: 'local',
     provider: 'local',
     fallback: false,
@@ -16,7 +18,7 @@ const VisitCounter = () => {
 
     recordPortfolioVisit().then((result) => {
       if (cancelled) return;
-      setState(result);
+      setState({ loading: false, ...result });
     });
 
     return () => {
@@ -29,24 +31,29 @@ const VisitCounter = () => {
   }
 
   const isLiveDb = state.source === 'database';
-  const badgeLabel = isLiveDb
-    ? state.provider === 'supabase'
-      ? 'DB · SUPABASE'
-      : 'DB · API'
-    : state.fallback
-      ? 'LOCAL FALLBACK'
-      : 'LOCAL';
+  const badgeLabel = state.loading
+    ? 'SYNCING'
+    : isLiveDb
+      ? state.provider === 'supabase'
+        ? 'DB · SUPABASE'
+        : 'DB · API'
+      : state.fallback
+        ? 'LOCAL FALLBACK'
+        : 'LOCAL';
 
-  const tooltip = isLiveDb
-    ? `Live ${state.provider} visit counter`
-    : state.fallback
-      ? 'Database unreachable — showing local fallback counter'
-      : 'Local preview counter (configure VITE_SUPABASE_URL & VITE_SUPABASE_ANON_KEY for live DB)';
+  const tooltip = state.loading
+    ? 'Syncing portfolio visit counter'
+    : isLiveDb
+      ? `Live ${state.provider} visit counter`
+      : state.fallback
+        ? 'Database unreachable — showing local fallback counter'
+        : 'Local preview counter (configure VITE_SUPABASE_URL & VITE_SUPABASE_ANON_KEY for live DB)';
 
   const hasToday = typeof state.todayCount === 'number';
-  const ariaSummary = hasToday
-    ? `Portfolio visits: ${state.count ?? 'loading'}, today: ${state.todayCount}`
-    : `Portfolio visits: ${state.count ?? 'loading'}`;
+  const hasWeek = typeof state.weekCount === 'number';
+  const ariaParts = [`Portfolio visits: ${state.count ?? 'loading'}`];
+  if (hasToday) ariaParts.push(`today: ${state.todayCount}`);
+  if (hasWeek) ariaParts.push(`last 7 days: ${state.weekCount}`);
 
   return (
     <div
@@ -54,13 +61,23 @@ const VisitCounter = () => {
       style={styles.pill}
       title={tooltip}
       aria-live="polite"
-      aria-label={ariaSummary}
+      aria-label={ariaParts.join(', ')}
     >
       <span
         style={{
           ...styles.dot,
-          backgroundColor: isLiveDb ? '#3ddc97' : state.fallback ? '#f5b942' : 'var(--accent-light)',
-          boxShadow: isLiveDb ? '0 0 8px #3ddc97' : '0 0 8px var(--accent)',
+          backgroundColor: state.loading
+            ? 'var(--text-secondary)'
+            : isLiveDb
+              ? '#3ddc97'
+              : state.fallback
+                ? '#f5b942'
+                : 'var(--accent-light)',
+          boxShadow: state.loading
+            ? 'none'
+            : isLiveDb
+              ? '0 0 8px #3ddc97'
+              : '0 0 8px var(--accent)',
         }}
       />
       <FiEye size={13} style={{ color: 'var(--accent-light)' }} aria-hidden="true" />
@@ -69,8 +86,13 @@ const VisitCounter = () => {
         {state.count === null ? '—' : state.count.toLocaleString('en-US')}
       </span>
       {hasToday && (
-        <span style={styles.today}>
+        <span style={styles.subStat}>
           TODAY {state.todayCount.toLocaleString('en-US')}
+        </span>
+      )}
+      {hasWeek && (
+        <span style={styles.subStat}>
+          7D {state.weekCount.toLocaleString('en-US')}
         </span>
       )}
       <span style={styles.mode}>{badgeLabel}</span>
@@ -103,7 +125,7 @@ const styles = {
     color: 'var(--text-primary)',
     fontWeight: '700',
   },
-  today: {
+  subStat: {
     fontSize: '0.68rem',
     paddingLeft: '8px',
     borderLeft: '1px solid var(--glass-border-hover)',

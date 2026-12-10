@@ -9,13 +9,27 @@ const SESSION_KEY = 'portfolio_visit_recorded';
 const SESSION_PROJECTS_KEY = 'portfolio_viewed_projects';
 const LOCAL_STORAGE_KEY = 'portfolio_local_visit_count';
 const LOCAL_DAILY_KEY = 'portfolio_daily_visit_count';
+const LOCAL_DAILY_HISTORY_KEY = 'portfolio_daily_history';
 const LOCAL_PROJECT_VIEWS_KEY = 'portfolio_project_views';
+const ROLLING_WINDOW_DAYS = 7;
 
-function getTodayUtcDate() {
-  return new Date().toISOString().slice(0, 10);
+function getUtcDateOffset(daysAgo = 0) {
+  const date = new Date();
+  date.setUTCDate(date.getUTCDate() - daysAgo);
+  return date.toISOString().slice(0, 10);
+}
+
+function getStorage(type) {
+  if (typeof window === 'undefined') return null;
+  try {
+    return window[type] ?? null;
+  } catch {
+    return null;
+  }
 }
 
 function readStorage(storage, key) {
+  if (!storage) return null;
   try {
     return storage.getItem(key);
   } catch {
@@ -24,6 +38,7 @@ function readStorage(storage, key) {
 }
 
 function writeStorage(storage, key, value) {
+  if (!storage) return;
   try {
     storage.setItem(key, value);
   } catch {
@@ -43,14 +58,15 @@ function readJsonStorage(storage, key, fallbackValue) {
 }
 
 function getSessionViewedProjects() {
-  const parsed = readJsonStorage(window.sessionStorage, SESSION_PROJECTS_KEY, []);
+  const parsed = readJsonStorage(getStorage('sessionStorage'), SESSION_PROJECTS_KEY, []);
   return Array.isArray(parsed) ? parsed : [];
 }
 
 function markProjectViewedInSession(projectId) {
+  const session = getStorage('sessionStorage');
   const viewed = getSessionViewedProjects();
   if (!viewed.includes(projectId)) {
-    writeStorage(window.sessionStorage, SESSION_PROJECTS_KEY, JSON.stringify([...viewed, projectId]));
+    writeStorage(session, SESSION_PROJECTS_KEY, JSON.stringify([...viewed, projectId]));
   }
 }
 
@@ -65,19 +81,32 @@ function normalizeViewCountMap(input) {
   }, {});
 }
 
-async function fetchSupabaseTodayVisits({ url, key }) {
+async function fetchSupabaseDailySummary({ url, key }) {
   try {
-    const today = getTodayUtcDate();
+    const today = getUtcDateOffset(0);
+    const windowStart = getUtcDateOffset(ROLLING_WINDOW_DAYS - 1);
     const res = await fetchWithTimeout(
-      `${url}/rest/v1/portfolio_daily_visits?visit_date=eq.${today}&select=visit_count`,
+      `${url}/rest/v1/portfolio_daily_visits?visit_date=gte.${windowStart}&select=visit_date,visit_count`,
       { headers: getSupabaseHeaders(key) }
     );
-    if (!res.ok) return null;
+    if (!res.ok) return { todayCount: null, weekCount: null };
+
     const rows = await res.json();
-    const value = rows?.[0]?.visit_count;
-    return value === undefined || value === null ? 0 : Number(value);
+    if (!Array.isArray(rows)) return { todayCount: null, weekCount: null };
+
+    let todayCount = 0;
+    let weekCount = 0;
+    for (const row of rows) {
+      const count = Number(row?.visit_count) || 0;
+      weekCount += count;
+      if (row?.visit_date === today) {
+        todayCount = count;
+      }
+    }
+
+    return { todayCount, weekCount };
   } catch {
-    return null;
+    return { todayCount: null, weekCount: null };
   }
 }
 
@@ -111,10 +140,11 @@ async function trackWithSupabase({ url, key }, alreadyCounted) {
     totalCount = Number(rows?.[0]?.visit_count ?? 0);
   }
 
-  const todayCount = await fetchSupabaseTodayVisits({ url, key });
+  const { todayCount, weekCount } = await fetchSupabaseDailySummary({ url, key });
   return {
     count: totalCount,
     todayCount,
+    weekCount,
     source: 'database',
     provider: 'supabase',
     fallback: false,
@@ -134,11 +164,14 @@ async function trackWithCustomEndpoint({ url }, alreadyCounted) {
   const data = await res.json();
   const count = data?.visits ?? data?.visit_count ?? data?.count ?? 0;
   const rawToday = data?.today ?? data?.todayVisits ?? data?.today_count;
+  const rawWeek = data?.week ?? data?.weekVisits ?? data?.week_count;
   const todayCount = rawToday === undefined || rawToday === null ? null : Number(rawToday);
+  const weekCount = rawWeek === undefined || rawWeek === null ? null : Number(rawWeek);
 
   return {
     count: Number(count),
     todayCount: Number.isFinite(todayCount) ? todayCount : null,
+    weekCount: Number.isFinite(weekCount) ? weekCount : null,
     source: 'database',
     provider: 'custom',
     fallback: false,
@@ -146,24 +179,40 @@ async function trackWithCustomEndpoint({ url }, alreadyCounted) {
 }
 
 function trackLocally(alreadyCounted, fallback = false) {
-  const raw = readStorage(window.localStorage, LOCAL_STORAGE_KEY);
+  const local = getStorage('localStorage');
+  const raw = readStorage(local, LOCAL_STORAGE_KEY);
   const current = Number.parseInt(raw || '0', 10) || 0;
   const next = alreadyCounted ? Math.max(current, 1) : current + 1;
-  writeStorage(window.localStorage, LOCAL_STORAGE_KEY, String(next));
+  writeStorage(local, LOCAL_STORAGE_KEY, String(next));
 
-  const today = getTodayUtcDate();
-  const storedDaily = readJsonStorage(window.localStorage, LOCAL_DAILY_KEY, null);
-  const currentDaily = storedDaily?.date === today ? Number(storedDaily.count) || 0 : 0;
-  const nextDaily = alreadyCounted ? Math.max(currentDaily, 1) : currentDaily + 1;
-  writeStorage(
-    window.localStorage,
-    LOCAL_DAILY_KEY,
-    JSON.stringify({ date: today, count: nextDaily })
+  const today = getUtcDateOffset(0);
+  const windowStart = getUtcDateOffset(ROLLING_WINDOW_DAYS - 1);
+  const storedDaily = readJsonStorage(local, LOCAL_DAILY_KEY, null);
+  const rawHistory = normalizeViewCountMap(
+    readJsonStorage(local, LOCAL_DAILY_HISTORY_KEY, {})
   );
+
+  const prunedHistory = Object.entries(rawHistory).reduce((acc, [dateKey, val]) => {
+    if (dateKey >= windowStart && dateKey <= today) {
+      acc[dateKey] = val;
+    }
+    return acc;
+  }, {});
+
+  const legacyToday = storedDaily?.date === today ? Number(storedDaily.count) || 0 : 0;
+  const currentDaily = prunedHistory[today] ?? legacyToday;
+  const nextDaily = alreadyCounted ? Math.max(currentDaily, 1) : currentDaily + 1;
+  prunedHistory[today] = nextDaily;
+
+  writeStorage(local, LOCAL_DAILY_KEY, JSON.stringify({ date: today, count: nextDaily }));
+  writeStorage(local, LOCAL_DAILY_HISTORY_KEY, JSON.stringify(prunedHistory));
+
+  const weekCount = Object.values(prunedHistory).reduce((sum, val) => sum + val, 0);
 
   return {
     count: next,
     todayCount: nextDaily,
+    weekCount,
     source: 'local',
     provider: 'local',
     fallback,
@@ -171,7 +220,9 @@ function trackLocally(alreadyCounted, fallback = false) {
 }
 
 function readLocalProjectViews() {
-  return normalizeViewCountMap(readJsonStorage(window.localStorage, LOCAL_PROJECT_VIEWS_KEY, {}));
+  return normalizeViewCountMap(
+    readJsonStorage(getStorage('localStorage'), LOCAL_PROJECT_VIEWS_KEY, {})
+  );
 }
 
 function recordProjectViewLocally(projectId, fallback = false, increment = true) {
@@ -180,21 +231,29 @@ function recordProjectViewLocally(projectId, fallback = false, increment = true)
   const nextCount = increment ? currentCount + 1 : currentCount;
   if (increment) {
     views[projectId] = nextCount;
-    writeStorage(window.localStorage, LOCAL_PROJECT_VIEWS_KEY, JSON.stringify(views));
+    writeStorage(getStorage('localStorage'), LOCAL_PROJECT_VIEWS_KEY, JSON.stringify(views));
   }
   return { count: nextCount, source: 'local', provider: 'local', fallback };
 }
 
 /**
- * Record (once per browser session) and return total + today's portfolio visit counts.
+ * Record (once per browser session) and return total, today's, and 7-day portfolio visit counts.
  * Falls back cleanly to local storage when database credentials are missing or unreachable.
  */
 export async function recordPortfolioVisit() {
   if (!isVisitTrackingEnabled()) {
-    return { count: null, todayCount: null, source: 'disabled', provider: 'none', fallback: false };
+    return {
+      count: null,
+      todayCount: null,
+      weekCount: null,
+      source: 'disabled',
+      provider: 'none',
+      fallback: false,
+    };
   }
 
-  const alreadyCounted = readStorage(window.sessionStorage, SESSION_KEY) === '1';
+  const session = getStorage('sessionStorage');
+  const alreadyCounted = readStorage(session, SESSION_KEY) === '1';
   const config = getAnalyticsProvider();
 
   try {
@@ -208,14 +267,14 @@ export async function recordPortfolioVisit() {
     }
 
     if (!alreadyCounted) {
-      writeStorage(window.sessionStorage, SESSION_KEY, '1');
+      writeStorage(session, SESSION_KEY, '1');
     }
 
     return result;
   } catch {
     const fallbackResult = trackLocally(alreadyCounted, config.type !== 'local');
     if (!alreadyCounted) {
-      writeStorage(window.sessionStorage, SESSION_KEY, '1');
+      writeStorage(session, SESSION_KEY, '1');
     }
     return fallbackResult;
   }

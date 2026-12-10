@@ -61,6 +61,7 @@
 .pc-filter-btn:focus-visible,
 .pc-figure-trigger:focus-visible,
 .pc-modal-close:focus-visible,
+.pc-modal-copy:focus-visible,
 .pc-modal-nav-btn:focus-visible {
   outline: 2px solid var(--accent-light);
   outline-offset: 3px;
@@ -90,12 +91,16 @@
 .pc-modal-topbar { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 16px; padding-bottom: 18px; margin-bottom: 24px; border-bottom: 1px solid var(--glass-border); }
 .pc-modal-id { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; font-size: .75rem; color: var(--text-secondary); }
 .pc-modal-views { display: inline-flex; align-items: center; gap: 6px; padding: 2px 10px; border-radius: 99px; border: 1px solid var(--glass-border-hover); color: var(--accent-light); }
-.pc-modal-controls { display: flex; align-items: center; gap: 10px; }
+.pc-modal-controls { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; }
 .pc-modal-nav { display: inline-flex; align-items: center; gap: 6px; }
+.pc-modal-pos { font-size: .7rem; color: var(--text-secondary); padding: 0 4px; white-space: nowrap; }
 .pc-modal-nav-btn,
-.pc-modal-close { display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; font-size: .75rem; border-radius: 6px; border: 1px solid var(--glass-border-hover); background: transparent; color: var(--text-primary); cursor: pointer; transition: border-color .2s; }
+.pc-modal-copy,
+.pc-modal-close { display: inline-flex; align-items: center; gap: 6px; padding: 6px 12px; font-size: .75rem; border-radius: 6px; border: 1px solid var(--glass-border-hover); background: transparent; color: var(--text-primary); cursor: pointer; transition: border-color .2s, color .2s; }
 .pc-modal-nav-btn:hover,
+.pc-modal-copy:hover,
 .pc-modal-close:hover { border-color: var(--accent-light); }
+.pc-modal-copy--done { border-color: #3ddc97; color: #3ddc97; }
 
 .pc-modal-grid { display: grid; grid-template-columns: 1fr 1.15fr; gap: 32px; align-items: start; }
 .pc-modal-media .pc-frame img { filter: none; transform: none; }
@@ -122,5 +127,5 @@
 
 @media (prefers-reduced-motion: reduce) {
   .pc-dot, .pc-status--wip i { animation: none; }
-  .pc-figure-trigger, .pc-frame img, .pc-btn, .pc-filter-btn, .pc-modal-nav-btn, .pc-modal-close { transition: none; transform: none; }
+  .pc-figure-trigger, .pc-frame img, .pc-btn, .pc-filter-btn, .pc-modal-nav-btn, .pc-modal-copy, .pc-modal-close { transition: none; transform: none; }
 }

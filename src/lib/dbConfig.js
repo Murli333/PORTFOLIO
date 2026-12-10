@@ -79,11 +79,28 @@ export function getAnalyticsProvider() {
 }
 
 /**
- * Fetch wrapper with an explicit timeout so hanging DB calls fail cleanly.
+ * Summarize the active analytics configuration without exposing credentials.
+ */
+export function getAnalyticsStatus() {
+  const provider = getAnalyticsProvider();
+  return {
+    enabled: isVisitTrackingEnabled(),
+    provider: provider.type,
+    configured: provider.type !== 'local',
+    timeoutMs: getDbTimeoutMs(),
+  };
+}
+
+/**
+ * Fetch wrapper with an explicit timeout and offline guard so DB calls fail cleanly.
  */
 export async function fetchWithTimeout(url, options = {}, timeoutMs = getDbTimeoutMs()) {
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+    throw new Error('Network offline');
+  }
+
   const controller = new AbortController();
-  const timerId = window.setTimeout(() => controller.abort(), timeoutMs);
+  const timerId = globalThis.setTimeout(() => controller.abort(), timeoutMs);
 
   try {
     return await fetch(url, {
@@ -91,6 +108,6 @@ export async function fetchWithTimeout(url, options = {}, timeoutMs = getDbTimeo
       signal: controller.signal,
     });
   } finally {
-    window.clearTimeout(timerId);
+    globalThis.clearTimeout(timerId);
   }
 }

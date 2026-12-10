@@ -1,7 +1,7 @@
-import React, { useEffect, useRef } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { motion } from 'framer-motion';
 import { FaGithub } from 'react-icons/fa';
-import { FiArrowUpRight, FiChevronLeft, FiChevronRight, FiEye, FiX } from 'react-icons/fi';
+import { FiArrowUpRight, FiCheck, FiChevronLeft, FiChevronRight, FiEye, FiLink, FiX } from 'react-icons/fi';
 
 const FOCUSABLE_SELECTOR =
   'a[href], button:not([disabled]), textarea:not([disabled]), input:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])';
@@ -16,6 +16,8 @@ function getFocusableElements(container) {
 const ProjectModal = ({
   project,
   viewCount,
+  currentIndex = null,
+  totalCount = 0,
   canNavigate = false,
   onPrev,
   onNext,
@@ -23,8 +25,25 @@ const ProjectModal = ({
 }) => {
   const dialogRef = useRef(null);
   const closeBtnRef = useRef(null);
+  const copyTimerRef = useRef(null);
+  const [copied, setCopied] = useState(false);
   const handlersRef = useRef({ onPrev, onNext, onClose, canNavigate });
   handlersRef.current = { onPrev, onNext, onClose, canNavigate };
+
+  useEffect(() => {
+    setCopied(false);
+    if (dialogRef.current && dialogRef.current.scrollTop > 0) {
+      dialogRef.current.scrollTo({ top: 0, behavior: 'smooth' });
+    }
+  }, [project.slug]);
+
+  useEffect(() => {
+    return () => {
+      if (copyTimerRef.current) {
+        window.clearTimeout(copyTimerRef.current);
+      }
+    };
+  }, []);
 
   useEffect(() => {
     const previousFocus = document.activeElement;
@@ -85,6 +104,30 @@ const ProjectModal = ({
 
   const formattedViews =
     typeof viewCount === 'number' ? viewCount.toLocaleString('en-US') : '—';
+  const showPosition = typeof currentIndex === 'number' && totalCount > 1;
+
+  const handleCopyLink = async () => {
+    const shareUrl = `${window.location.origin}${window.location.pathname}?project=${encodeURIComponent(project.slug)}#work`;
+    try {
+      if (navigator.clipboard?.writeText) {
+        await navigator.clipboard.writeText(shareUrl);
+      } else {
+        const input = document.createElement('input');
+        input.value = shareUrl;
+        document.body.appendChild(input);
+        input.select();
+        document.execCommand('copy');
+        document.body.removeChild(input);
+      }
+      setCopied(true);
+      if (copyTimerRef.current) {
+        window.clearTimeout(copyTimerRef.current);
+      }
+      copyTimerRef.current = window.setTimeout(() => setCopied(false), 1800);
+    } catch {
+      // Ignore clipboard failures in restricted environments.
+    }
+  };
 
   return (
     <motion.div
@@ -128,6 +171,11 @@ const ProjectModal = ({
                 >
                   <FiChevronLeft size={15} aria-hidden="true" /> prev
                 </button>
+                {showPosition && (
+                  <span className="pc-modal-pos mono" aria-live="polite">
+                    {String(currentIndex).padStart(2, '0')} / {String(totalCount).padStart(2, '0')}
+                  </span>
+                )}
                 <button
                   type="button"
                   className="pc-modal-nav-btn mono"
@@ -139,6 +187,15 @@ const ProjectModal = ({
                 </button>
               </div>
             )}
+            <button
+              type="button"
+              className={`pc-modal-copy mono ${copied ? 'pc-modal-copy--done' : ''}`}
+              onClick={handleCopyLink}
+              aria-label={`Copy direct link to ${project.title}`}
+            >
+              {copied ? <FiCheck size={14} aria-hidden="true" /> : <FiLink size={14} aria-hidden="true" />}
+              {copied ? 'copied' : 'link'}
+            </button>
             <button
               ref={closeBtnRef}
               type="button"

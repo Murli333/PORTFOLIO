@@ -93,3 +93,9 @@ export function filterProjects(activeFilter) {
   }
   return PROJECTS.filter((project) => project.filterTag === activeFilter);
 }
+
+export function getProjectBySlug(slug) {
+  if (!slug) return null;
+  const normalized = slug.trim().toLowerCase();
+  return PROJECTS.find((project) => project.slug === normalized) ?? null;
+}

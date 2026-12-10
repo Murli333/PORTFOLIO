@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion, useInView, animate } from 'framer-motion';
 import { FaGithub } from 'react-icons/fa';
 import { FiArrowUpRight, FiEye, FiMaximize2 } from 'react-icons/fi';
@@ -7,10 +7,31 @@ import {
   PROJECT_FILTERS,
   PROJECT_FILTER_COUNTS,
   filterProjects,
+  getProjectBySlug,
 } from '../data/projects';
 import { fetchProjectViewCounts, recordProjectView } from '../lib/visitTracker';
 import ProjectModal from './ProjectModal';
 import './ProjectGallery.css';
+
+function readProjectSlugFromUrl() {
+  if (typeof window === 'undefined') return null;
+  return new URLSearchParams(window.location.search).get('project');
+}
+
+function writeProjectSlugToUrl(slug) {
+  if (typeof window === 'undefined') return;
+  const url = new URL(window.location.href);
+  if (slug) {
+    url.searchParams.set('project', slug);
+  } else {
+    url.searchParams.delete('project');
+  }
+  const nextUrl = `${url.pathname}${url.search}${url.hash}`;
+  const currentUrl = `${window.location.pathname}${window.location.search}${window.location.hash}`;
+  if (nextUrl !== currentUrl) {
+    window.history.replaceState(null, '', nextUrl);
+  }
+}
 
 const Counter = ({ value, decimals = 0, suffix = '' }) => {
   const ref = useRef(null);
@@ -166,6 +187,7 @@ const ProjectCase = ({ project, index, viewCount, onInspect }) => {
         ref={figRef}
         onPointerMove={handleMove}
         onPointerLeave={handleLeave}
+        onPointerCancel={handleLeave}
       >
         <button
           type="button"
@@ -203,6 +225,17 @@ const ProjectGallery = () => {
   const [selectedProject, setSelectedProject] = useState(null);
   const [viewCounts, setViewCounts] = useState({});
 
+  const trackProjectView = useCallback((slug) => {
+    recordProjectView(slug).then((result) => {
+      if (typeof result?.count === 'number') {
+        setViewCounts((prev) => ({
+          ...prev,
+          [slug]: result.count,
+        }));
+      }
+    });
+  }, []);
+
   useEffect(() => {
     let cancelled = false;
     fetchProjectViewCounts().then((counts) => {
@@ -210,10 +243,27 @@ const ProjectGallery = () => {
         setViewCounts(counts);
       }
     });
+
+    const initialProject = getProjectBySlug(readProjectSlugFromUrl());
+    if (initialProject) {
+      setSelectedProject(initialProject);
+      trackProjectView(initialProject.slug);
+    }
+
+    const handlePopState = () => {
+      const nextProject = getProjectBySlug(readProjectSlugFromUrl());
+      setSelectedProject(nextProject);
+      if (nextProject) {
+        trackProjectView(nextProject.slug);
+      }
+    };
+
+    window.addEventListener('popstate', handlePopState);
     return () => {
       cancelled = true;
+      window.removeEventListener('popstate', handlePopState);
     };
-  }, []);
+  }, [trackProjectView]);
 
   const visibleProjects = filterProjects(activeFilter);
   const selectedIndex = selectedProject
@@ -222,14 +272,13 @@ const ProjectGallery = () => {
 
   const handleInspectProject = (project) => {
     setSelectedProject(project);
-    recordProjectView(project.slug).then((result) => {
-      if (typeof result?.count === 'number') {
-        setViewCounts((prev) => ({
-          ...prev,
-          [project.slug]: result.count,
-        }));
-      }
-    });
+    writeProjectSlugToUrl(project.slug);
+    trackProjectView(project.slug);
+  };
+
+  const handleCloseProject = () => {
+    setSelectedProject(null);
+    writeProjectSlugToUrl(null);
   };
 
   const handleStepProject = (direction) => {
@@ -300,10 +349,12 @@ const ProjectGallery = () => {
           <ProjectModal
             project={selectedProject}
             viewCount={viewCounts[selectedProject.slug]}
+            currentIndex={selectedIndex >= 0 ? selectedIndex + 1 : null}
+            totalCount={visibleProjects.length}
             canNavigate={visibleProjects.length > 1 && selectedIndex >= 0}
             onPrev={() => handleStepProject(-1)}
             onNext={() => handleStepProject(1)}
-            onClose={() => setSelectedProject(null)}
+            onClose={handleCloseProject}
           />
         )}
       </AnimatePresence>
