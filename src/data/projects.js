@@ -3,11 +3,13 @@ export const PROJECTS = [
     id: '01',
     slug: 'pathforge',
     codename: 'PATHFORGE',
+    year: '2025',
     title: 'PathForge',
     subtitle: 'Career Resilience System',
     category: 'LLM & Semantic Search',
     filterTag: 'LLM & Search',
     status: { label: 'Shipped', tone: 'done' },
+    outcome: 'Sub-second semantic resume matching across 6,520 listings with structured skill-gap roadmaps.',
     desc: 'Semantic job-matching engine that matches resumes against 6,520 tech listings using Sentence-Transformers & FAISS, with a spaCy skill extractor (251 skills, 21 categories), skill-gap roadmaps, Google Gemini AI-exposure resilience scores, and FastAPI endpoints.',
     highlights: [
       'Dense vector indexing over 6,520 tech job listings using Sentence-Transformers and FAISS.',
@@ -29,11 +31,13 @@ export const PROJECTS = [
     id: '02',
     slug: 'local-agent',
     codename: 'LOCAL-AGENT',
+    year: '2025',
     title: 'Agentic AI Chatbot',
     subtitle: 'Offline LLM Framework',
     category: 'Local LLM Inference',
     filterTag: 'Local LLM',
     status: { label: 'In progress', tone: 'wip' },
+    outcome: '100% air-gapped conversational inference on local GPU hardware with zero external API calls.',
     desc: 'Local conversational AI framework powered by TinyLlama-1.1B-Chat with GPU-accelerated inference via PyTorch and Accelerate for offline LLM execution.',
     highlights: [
       'Runs TinyLlama-1.1B-Chat locally without external cloud API dependencies.',
@@ -54,11 +58,13 @@ export const PROJECTS = [
     id: '03',
     slug: 'cinematch',
     codename: 'CINEMATCH',
+    year: '2024',
     title: 'CineMatch',
     subtitle: 'Movie Recommendation System',
     category: 'Recommendation Engine',
     filterTag: 'Recommendations',
     status: { label: 'Live', tone: 'live' },
+    outcome: 'Deployed real-time cosine similarity retrieval over 5,000 films enriched with live TMDB metadata.',
     desc: 'Content-based recommendation engine across 5,000 movies using TF-IDF, CountVectorizer, and cosine similarity with live TMDB API details and posters.',
     highlights: [
       'Vectorizes metadata across a 5,000-movie catalog with CountVectorizer and TF-IDF weighting.',
@@ -87,11 +93,46 @@ export const PROJECT_FILTER_COUNTS = PROJECTS.reduce(
   { All: PROJECTS.length }
 );
 
-export function filterProjects(activeFilter) {
-  if (!activeFilter || activeFilter === 'All') {
-    return PROJECTS;
+/**
+ * Filter projects by category tag and optional keyword/tech search query.
+ */
+export function filterProjects(activeFilter, query = '') {
+  const byCategory =
+    !activeFilter || activeFilter === 'All'
+      ? PROJECTS
+      : PROJECTS.filter((project) => project.filterTag === activeFilter);
+
+  const normalizedQuery = query.trim().toLowerCase();
+  if (!normalizedQuery) {
+    return byCategory;
   }
-  return PROJECTS.filter((project) => project.filterTag === activeFilter);
+
+  return byCategory.filter((project) => {
+    const searchableFields = [
+      project.title,
+      project.subtitle,
+      project.codename,
+      project.category,
+      project.desc,
+      ...project.tech,
+      ...project.pipeline,
+    ];
+    return searchableFields.some((field) => field.toLowerCase().includes(normalizedQuery));
+  });
+}
+
+/**
+ * Order filtered projects by catalog sequence ('featured') or tracked view count ('views').
+ */
+export function sortProjects(projects, sortBy = 'featured', viewCounts = {}) {
+  if (sortBy !== 'views') {
+    return projects;
+  }
+
+  return [...projects].sort((a, b) => {
+    const diff = (viewCounts[b.slug] || 0) - (viewCounts[a.slug] || 0);
+    return diff !== 0 ? diff : a.id.localeCompare(b.id);
+  });
 }
 
 export function getProjectBySlug(slug) {

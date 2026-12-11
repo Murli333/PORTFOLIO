@@ -1,13 +1,15 @@
 import React, { useEffect, useState } from 'react';
-import { FiEye } from 'react-icons/fi';
+import { FiBarChart2, FiChevronDown, FiChevronUp, FiEye } from 'react-icons/fi';
 import { recordPortfolioVisit } from '../lib/visitTracker';
 
 const VisitCounter = () => {
+  const [expanded, setExpanded] = useState(false);
   const [state, setState] = useState({
     loading: true,
     count: null,
     todayCount: null,
     weekCount: null,
+    dailySeries: [],
     source: 'local',
     provider: 'local',
     fallback: false,
@@ -51,56 +53,125 @@ const VisitCounter = () => {
 
   const hasToday = typeof state.todayCount === 'number';
   const hasWeek = typeof state.weekCount === 'number';
+  const hasSeries = Array.isArray(state.dailySeries) && state.dailySeries.length > 0;
+  const maxDaily = hasSeries
+    ? Math.max(1, ...state.dailySeries.map((day) => day.count))
+    : 1;
   const ariaParts = [`Portfolio visits: ${state.count ?? 'loading'}`];
   if (hasToday) ariaParts.push(`today: ${state.todayCount}`);
   if (hasWeek) ariaParts.push(`last 7 days: ${state.weekCount}`);
 
   return (
-    <div
-      className="glass-panel mono"
-      style={styles.pill}
-      title={tooltip}
-      aria-live="polite"
-      aria-label={ariaParts.join(', ')}
-    >
-      <span
-        style={{
-          ...styles.dot,
-          backgroundColor: state.loading
-            ? 'var(--text-secondary)'
-            : isLiveDb
-              ? '#3ddc97'
-              : state.fallback
-                ? '#f5b942'
-                : 'var(--accent-light)',
-          boxShadow: state.loading
-            ? 'none'
-            : isLiveDb
-              ? '0 0 8px #3ddc97'
-              : '0 0 8px var(--accent)',
-        }}
-      />
-      <FiEye size={13} style={{ color: 'var(--accent-light)' }} aria-hidden="true" />
-      <span style={styles.label}>VISITS</span>
-      <span style={styles.value}>
-        {state.count === null ? '—' : state.count.toLocaleString('en-US')}
-      </span>
-      {hasToday && (
-        <span style={styles.subStat}>
-          TODAY {state.todayCount.toLocaleString('en-US')}
+    <div style={styles.wrapper}>
+      <div
+        className="glass-panel mono"
+        style={styles.pill}
+        title={tooltip}
+        aria-live="polite"
+        aria-label={ariaParts.join(', ')}
+      >
+        <span
+          style={{
+            ...styles.dot,
+            backgroundColor: state.loading
+              ? 'var(--text-secondary)'
+              : isLiveDb
+                ? '#3ddc97'
+                : state.fallback
+                  ? '#f5b942'
+                  : 'var(--accent-light)',
+            boxShadow: state.loading
+              ? 'none'
+              : isLiveDb
+                ? '0 0 8px #3ddc97'
+                : '0 0 8px var(--accent)',
+          }}
+        />
+        <FiEye size={13} style={{ color: 'var(--accent-light)' }} aria-hidden="true" />
+        <span style={styles.label}>VISITS</span>
+        <span style={styles.value}>
+          {state.count === null ? '—' : state.count.toLocaleString('en-US')}
         </span>
+        {hasToday && (
+          <span style={styles.subStat}>
+            TODAY {state.todayCount.toLocaleString('en-US')}
+          </span>
+        )}
+        {hasWeek && (
+          <span style={styles.subStat}>
+            7D {state.weekCount.toLocaleString('en-US')}
+          </span>
+        )}
+        <span style={styles.mode}>{badgeLabel}</span>
+        {hasSeries && (
+          <button
+            type="button"
+            className="mono"
+            style={styles.toggleBtn}
+            onClick={() => setExpanded((prev) => !prev)}
+            aria-expanded={expanded}
+            aria-controls="visit-telemetry-panel"
+            aria-label={expanded ? 'Hide 7-day visit breakdown' : 'Show 7-day visit breakdown'}
+            title="Toggle 7-day UTC visit breakdown"
+          >
+            <FiBarChart2 size={12} aria-hidden="true" />
+            {expanded ? <FiChevronUp size={12} aria-hidden="true" /> : <FiChevronDown size={12} aria-hidden="true" />}
+          </button>
+        )}
+      </div>
+
+      {expanded && hasSeries && (
+        <div
+          id="visit-telemetry-panel"
+          className="glass-panel mono"
+          style={styles.panel}
+          role="region"
+          aria-label="7-day UTC visit breakdown"
+        >
+          <div style={styles.panelHeader}>
+            <span>7-DAY UTC TELEMETRY</span>
+            <span style={{ color: isLiveDb ? '#3ddc97' : 'var(--accent-light)' }}>
+              {isLiveDb ? `${state.provider.toUpperCase()} CONNECTED` : 'LOCAL PREVIEW'}
+            </span>
+          </div>
+          <div style={styles.chart}>
+            {state.dailySeries.map((day) => {
+              const barHeight = day.count > 0 ? Math.max(18, Math.round((day.count / maxDaily) * 100)) : 8;
+              return (
+                <div
+                  key={day.date}
+                  style={styles.barCol}
+                  title={`${day.date} (UTC): ${day.count.toLocaleString('en-US')} visits`}
+                >
+                  <span style={styles.barCount}>{day.count}</span>
+                  <div style={styles.barTrack}>
+                    <div
+                      style={{
+                        ...styles.barFill,
+                        height: `${barHeight}%`,
+                        opacity: day.count > 0 ? 1 : 0.25,
+                      }}
+                    />
+                  </div>
+                  <span style={styles.barDate}>{day.label}</span>
+                </div>
+              );
+            })}
+          </div>
+        </div>
       )}
-      {hasWeek && (
-        <span style={styles.subStat}>
-          7D {state.weekCount.toLocaleString('en-US')}
-        </span>
-      )}
-      <span style={styles.mode}>{badgeLabel}</span>
     </div>
   );
 };
 
 const styles = {
+  wrapper: {
+    display: 'flex',
+    flexDirection: 'column',
+    alignItems: 'center',
+    gap: '10px',
+    marginTop: '18px',
+  },
   pill: {
     display: 'inline-flex',
     flexWrap: 'wrap',
@@ -108,7 +179,6 @@ const styles = {
     alignItems: 'center',
     gap: '8px',
     padding: '8px 14px',
-    marginTop: '18px',
     fontSize: '0.75rem',
     letterSpacing: '0.06em',
     color: 'var(--text-secondary)',
@@ -137,6 +207,69 @@ const styles = {
     borderRadius: '4px',
     border: '1px solid var(--glass-border-hover)',
     color: 'var(--accent-light)',
+  },
+  toggleBtn: {
+    display: 'inline-flex',
+    alignItems: 'center',
+    gap: '3px',
+    padding: '3px 7px',
+    borderRadius: '4px',
+    border: '1px solid var(--glass-border-hover)',
+    background: 'transparent',
+    color: 'var(--text-secondary)',
+    cursor: 'pointer',
+    fontSize: '0.68rem',
+  },
+  panel: {
+    width: '100%',
+    maxWidth: '380px',
+    padding: '12px 14px',
+    fontSize: '0.68rem',
+    color: 'var(--text-secondary)',
+  },
+  panelHeader: {
+    display: 'flex',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    gap: '12px',
+    marginBottom: '10px',
+    letterSpacing: '0.06em',
+  },
+  chart: {
+    display: 'grid',
+    gridTemplateColumns: 'repeat(7, minmax(0, 1fr))',
+    gap: '8px',
+    alignItems: 'end',
+  },
+  barCol: {
+    display: 'flex',
+    flexDirection: 'column',
+    alignItems: 'center',
+    gap: '4px',
+  },
+  barCount: {
+    fontSize: '0.62rem',
+    color: 'var(--text-primary)',
+  },
+  barTrack: {
+    width: '100%',
+    height: '44px',
+    display: 'flex',
+    alignItems: 'flex-end',
+    justifyContent: 'center',
+    background: 'rgba(255, 255, 255, 0.03)',
+    borderRadius: '4px',
+    padding: '3px',
+  },
+  barFill: {
+    width: '100%',
+    borderRadius: '2px',
+    background: 'linear-gradient(180deg, var(--accent-light), var(--accent))',
+    transition: 'height 0.25s ease',
+  },
+  barDate: {
+    fontSize: '0.6rem',
+    opacity: 0.75,
   },
 };
 

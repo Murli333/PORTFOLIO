@@ -155,6 +155,12 @@ const ProjectModal = ({
             <span>FIG.{project.id}</span>
             <span>/</span>
             <span>{project.codename}</span>
+            {project.year && (
+              <>
+                <span>/</span>
+                <span>{project.year}</span>
+              </>
+            )}
             <span className="pc-modal-views">
               <FiEye size={12} aria-hidden="true" /> {formattedViews} views
             </span>
@@ -246,6 +252,13 @@ const ProjectModal = ({
             </h3>
 
             <p className="pc-desc">{project.desc}</p>
+
+            {project.outcome && (
+              <div className="pc-modal-outcome">
+                <span className="pc-pipeline-label mono">// outcome</span>
+                <p>{project.outcome}</p>
+              </div>
+            )}
 
             {project.highlights?.length > 0 && (
               <div className="pc-modal-notes">

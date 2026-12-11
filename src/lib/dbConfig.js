@@ -15,7 +15,8 @@ function isValidHttpUrl(value) {
  * Returns null if credentials are missing or still set to placeholder values.
  */
 export function getSupabaseConfig() {
-  const url = import.meta.env.VITE_SUPABASE_URL?.trim().replace(/\/+$/, '');
+  const rawUrl = import.meta.env.VITE_SUPABASE_URL?.trim();
+  const url = rawUrl?.replace(/\/rest\/v1\/?$/i, '').replace(/\/+$/, '');
   const key = import.meta.env.VITE_SUPABASE_ANON_KEY?.trim();
 
   const isConfigured =
@@ -88,6 +89,23 @@ export function getAnalyticsStatus() {
     provider: provider.type,
     configured: provider.type !== 'local',
     timeoutMs: getDbTimeoutMs(),
+  };
+}
+
+/**
+ * Report configured database capabilities across analytics and contact forms without exposing secrets.
+ */
+export function getDatabaseCapabilities() {
+  const supabase = getSupabaseConfig();
+  const customAnalytics = getCustomEndpointConfig('VITE_ANALYTICS_ENDPOINT');
+  const customContact = getCustomEndpointConfig('VITE_CONTACT_ENDPOINT');
+
+  return {
+    hasSupabase: Boolean(supabase),
+    hasCustomAnalytics: Boolean(customAnalytics),
+    hasCustomContact: Boolean(customContact),
+    analyticsProvider: supabase ? 'supabase' : customAnalytics ? 'custom' : 'local',
+    contactProvider: supabase ? 'supabase' : customContact ? 'custom' : 'none',
   };
 }
 

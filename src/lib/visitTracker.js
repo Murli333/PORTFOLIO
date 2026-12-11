@@ -13,6 +13,15 @@ const LOCAL_DAILY_HISTORY_KEY = 'portfolio_daily_history';
 const LOCAL_PROJECT_VIEWS_KEY = 'portfolio_project_views';
 const ROLLING_WINDOW_DAYS = 7;
 
+let inFlightVisitPromise = null;
+const inFlightProjectViewPromises = new Map();
+
+function parseNonNegativeNumber(value, fallback = null) {
+  if (value === null || value === undefined || value === '') return fallback;
+  const numeric = Number(value);
+  return Number.isFinite(numeric) && numeric >= 0 ? numeric : fallback;
+}
+
 function getUtcDateOffset(daysAgo = 0) {
   const date = new Date();
   date.setUTCDate(date.getUTCDate() - daysAgo);
@@ -73,40 +82,72 @@ function markProjectViewedInSession(projectId) {
 function normalizeViewCountMap(input) {
   if (!input || typeof input !== 'object' || Array.isArray(input)) return {};
   return Object.entries(input).reduce((acc, [key, value]) => {
-    const numeric = Number(value);
-    if (key && Number.isFinite(numeric) && numeric >= 0) {
+    const numeric = parseNonNegativeNumber(value);
+    if (key && numeric !== null) {
       acc[key] = numeric;
     }
     return acc;
   }, {});
 }
 
+function buildSevenDaySeries(dailyMap) {
+  const series = [];
+  let weekCount = 0;
+
+  for (let offset = ROLLING_WINDOW_DAYS - 1; offset >= 0; offset -= 1) {
+    const date = getUtcDateOffset(offset);
+    const count = parseNonNegativeNumber(dailyMap?.[date], 0);
+    weekCount += count;
+    series.push({
+      date,
+      label: date.slice(5).replace('-', '/'),
+      count,
+    });
+  }
+
+  return {
+    dailySeries: series,
+    todayCount: series[series.length - 1]?.count ?? 0,
+    weekCount,
+  };
+}
+
+function normalizeCustomDailySeries(dailyInput) {
+  if (!Array.isArray(dailyInput) || dailyInput.length === 0) return [];
+  const dailyMap = dailyInput.reduce((acc, item) => {
+    if (typeof item?.date === 'string') {
+      const count = parseNonNegativeNumber(item?.count ?? item?.visit_count);
+      if (count !== null) {
+        acc[item.date.slice(0, 10)] = count;
+      }
+    }
+    return acc;
+  }, {});
+  return Object.keys(dailyMap).length > 0 ? buildSevenDaySeries(dailyMap).dailySeries : [];
+}
+
 async function fetchSupabaseDailySummary({ url, key }) {
   try {
-    const today = getUtcDateOffset(0);
     const windowStart = getUtcDateOffset(ROLLING_WINDOW_DAYS - 1);
     const res = await fetchWithTimeout(
       `${url}/rest/v1/portfolio_daily_visits?visit_date=gte.${windowStart}&select=visit_date,visit_count`,
       { headers: getSupabaseHeaders(key) }
     );
-    if (!res.ok) return { todayCount: null, weekCount: null };
+    if (!res.ok) return { todayCount: null, weekCount: null, dailySeries: [] };
 
     const rows = await res.json();
-    if (!Array.isArray(rows)) return { todayCount: null, weekCount: null };
+    if (!Array.isArray(rows)) return { todayCount: null, weekCount: null, dailySeries: [] };
 
-    let todayCount = 0;
-    let weekCount = 0;
-    for (const row of rows) {
-      const count = Number(row?.visit_count) || 0;
-      weekCount += count;
-      if (row?.visit_date === today) {
-        todayCount = count;
+    const dailyMap = rows.reduce((acc, row) => {
+      if (row?.visit_date) {
+        acc[row.visit_date] = parseNonNegativeNumber(row.visit_count, 0);
       }
-    }
+      return acc;
+    }, {});
 
-    return { todayCount, weekCount };
+    return buildSevenDaySeries(dailyMap);
   } catch {
-    return { todayCount: null, weekCount: null };
+    return { todayCount: null, weekCount: null, dailySeries: [] };
   }
 }
 
@@ -125,7 +166,7 @@ async function trackWithSupabase({ url, key }, alreadyCounted) {
       throw new Error(`Supabase RPC failed with status ${res.status}`);
     }
 
-    totalCount = Number(await res.json());
+    totalCount = parseNonNegativeNumber(await res.json());
   } else {
     const res = await fetchWithTimeout(
       `${url}/rest/v1/portfolio_metrics?id=eq.main&select=visit_count`,
@@ -137,14 +178,19 @@ async function trackWithSupabase({ url, key }, alreadyCounted) {
     }
 
     const rows = await res.json();
-    totalCount = Number(rows?.[0]?.visit_count ?? 0);
+    totalCount = parseNonNegativeNumber(rows?.[0]?.visit_count);
   }
 
-  const { todayCount, weekCount } = await fetchSupabaseDailySummary({ url, key });
+  if (totalCount === null) {
+    throw new Error('Supabase returned an invalid visit count');
+  }
+
+  const { todayCount, weekCount, dailySeries } = await fetchSupabaseDailySummary({ url, key });
   return {
     count: totalCount,
     todayCount,
     weekCount,
+    dailySeries,
     source: 'database',
     provider: 'supabase',
     fallback: false,
@@ -162,16 +208,20 @@ async function trackWithCustomEndpoint({ url }, alreadyCounted) {
   }
 
   const data = await res.json();
-  const count = data?.visits ?? data?.visit_count ?? data?.count ?? 0;
-  const rawToday = data?.today ?? data?.todayVisits ?? data?.today_count;
-  const rawWeek = data?.week ?? data?.weekVisits ?? data?.week_count;
-  const todayCount = rawToday === undefined || rawToday === null ? null : Number(rawToday);
-  const weekCount = rawWeek === undefined || rawWeek === null ? null : Number(rawWeek);
+  const count = parseNonNegativeNumber(data?.visits ?? data?.visit_count ?? data?.count);
+  if (count === null) {
+    throw new Error('Analytics endpoint returned an invalid visit count');
+  }
+
+  const todayCount = parseNonNegativeNumber(data?.today ?? data?.todayVisits ?? data?.today_count);
+  const weekCount = parseNonNegativeNumber(data?.week ?? data?.weekVisits ?? data?.week_count);
+  const dailySeries = normalizeCustomDailySeries(data?.daily);
 
   return {
-    count: Number(count),
-    todayCount: Number.isFinite(todayCount) ? todayCount : null,
-    weekCount: Number.isFinite(weekCount) ? weekCount : null,
+    count,
+    todayCount,
+    weekCount,
+    dailySeries,
     source: 'database',
     provider: 'custom',
     fallback: false,
@@ -207,12 +257,13 @@ function trackLocally(alreadyCounted, fallback = false) {
   writeStorage(local, LOCAL_DAILY_KEY, JSON.stringify({ date: today, count: nextDaily }));
   writeStorage(local, LOCAL_DAILY_HISTORY_KEY, JSON.stringify(prunedHistory));
 
-  const weekCount = Object.values(prunedHistory).reduce((sum, val) => sum + val, 0);
+  const { dailySeries, weekCount } = buildSevenDaySeries(prunedHistory);
 
   return {
     count: next,
     todayCount: nextDaily,
     weekCount,
+    dailySeries,
     source: 'local',
     provider: 'local',
     fallback,
@@ -246,38 +297,49 @@ export async function recordPortfolioVisit() {
       count: null,
       todayCount: null,
       weekCount: null,
+      dailySeries: [],
       source: 'disabled',
       provider: 'none',
       fallback: false,
     };
   }
 
-  const session = getStorage('sessionStorage');
-  const alreadyCounted = readStorage(session, SESSION_KEY) === '1';
-  const config = getAnalyticsProvider();
-
-  try {
-    let result;
-    if (config.type === 'supabase') {
-      result = await trackWithSupabase(config, alreadyCounted);
-    } else if (config.type === 'custom') {
-      result = await trackWithCustomEndpoint(config, alreadyCounted);
-    } else {
-      result = trackLocally(alreadyCounted, false);
-    }
-
-    if (!alreadyCounted) {
-      writeStorage(session, SESSION_KEY, '1');
-    }
-
-    return result;
-  } catch {
-    const fallbackResult = trackLocally(alreadyCounted, config.type !== 'local');
-    if (!alreadyCounted) {
-      writeStorage(session, SESSION_KEY, '1');
-    }
-    return fallbackResult;
+  if (inFlightVisitPromise) {
+    return inFlightVisitPromise;
   }
+
+  inFlightVisitPromise = (async () => {
+    const session = getStorage('sessionStorage');
+    const alreadyCounted = readStorage(session, SESSION_KEY) === '1';
+    const config = getAnalyticsProvider();
+
+    try {
+      let result;
+      if (config.type === 'supabase') {
+        result = await trackWithSupabase(config, alreadyCounted);
+      } else if (config.type === 'custom') {
+        result = await trackWithCustomEndpoint(config, alreadyCounted);
+      } else {
+        result = trackLocally(alreadyCounted, false);
+      }
+
+      if (!alreadyCounted) {
+        writeStorage(session, SESSION_KEY, '1');
+      }
+
+      return result;
+    } catch {
+      const fallbackResult = trackLocally(alreadyCounted, config.type !== 'local');
+      if (!alreadyCounted) {
+        writeStorage(session, SESSION_KEY, '1');
+      }
+      return fallbackResult;
+    } finally {
+      inFlightVisitPromise = null;
+    }
+  })();
+
+  return inFlightVisitPromise;
 }
 
 /**
@@ -289,59 +351,76 @@ export async function recordProjectView(projectId) {
     return { count: null, source: 'disabled', provider: 'none', fallback: false };
   }
 
-  const alreadyViewed = getSessionViewedProjects().includes(projectId);
-  const config = getAnalyticsProvider();
-
-  if (alreadyViewed) {
-    const counts = await fetchProjectViewCounts();
-    return {
-      count: counts[projectId] ?? null,
-      source: config.type === 'local' ? 'local' : 'database',
-      provider: config.type,
-      fallback: false,
-      deduplicated: true,
-    };
+  if (inFlightProjectViewPromises.has(projectId)) {
+    return inFlightProjectViewPromises.get(projectId);
   }
 
-  if (config.type === 'local') {
-    markProjectViewedInSession(projectId);
-    return recordProjectViewLocally(projectId, false, true);
-  }
+  const run = (async () => {
+    try {
+      const alreadyViewed = getSessionViewedProjects().includes(projectId);
+      const config = getAnalyticsProvider();
 
-  try {
-    let count;
-    if (config.type === 'supabase') {
-      const res = await fetchWithTimeout(`${config.url}/rest/v1/rpc/increment_project_view`, {
-        method: 'POST',
-        headers: getSupabaseHeaders(config.key),
-        body: JSON.stringify({ target_project_id: projectId }),
-      });
-      if (!res.ok) {
-        throw new Error(`Supabase project view RPC failed with status ${res.status}`);
+      if (alreadyViewed) {
+        const counts = await fetchProjectViewCounts();
+        return {
+          count: counts[projectId] ?? null,
+          source: config.type === 'local' ? 'local' : 'database',
+          provider: config.type,
+          fallback: false,
+          deduplicated: true,
+        };
       }
-      count = Number(await res.json());
-    } else {
-      const separator = config.url.includes('?') ? '&' : '?';
-      const res = await fetchWithTimeout(
-        `${config.url}${separator}project=${encodeURIComponent(projectId)}`,
-        {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
+
+      if (config.type === 'local') {
+        markProjectViewedInSession(projectId);
+        return recordProjectViewLocally(projectId, false, true);
+      }
+
+      try {
+        let count;
+        if (config.type === 'supabase') {
+          const res = await fetchWithTimeout(`${config.url}/rest/v1/rpc/increment_project_view`, {
+            method: 'POST',
+            headers: getSupabaseHeaders(config.key),
+            body: JSON.stringify({ target_project_id: projectId }),
+          });
+          if (!res.ok) {
+            throw new Error(`Supabase project view RPC failed with status ${res.status}`);
+          }
+          count = parseNonNegativeNumber(await res.json());
+        } else {
+          const separator = config.url.includes('?') ? '&' : '?';
+          const res = await fetchWithTimeout(
+            `${config.url}${separator}project=${encodeURIComponent(projectId)}`,
+            {
+              method: 'POST',
+              headers: { 'Content-Type': 'application/json' },
+            }
+          );
+          if (!res.ok) {
+            throw new Error(`Custom project view endpoint failed with status ${res.status}`);
+          }
+          const data = await res.json();
+          count = parseNonNegativeNumber(data?.count ?? data?.view_count ?? data?.views);
         }
-      );
-      if (!res.ok) {
-        throw new Error(`Custom project view endpoint failed with status ${res.status}`);
-      }
-      const data = await res.json();
-      count = Number(data?.count ?? data?.view_count ?? data?.views ?? 0);
-    }
 
-    markProjectViewedInSession(projectId);
-    return { count, source: 'database', provider: config.type, fallback: false };
-  } catch {
-    markProjectViewedInSession(projectId);
-    return recordProjectViewLocally(projectId, true, true);
-  }
+        if (count === null) {
+          throw new Error('Invalid project view count returned');
+        }
+
+        markProjectViewedInSession(projectId);
+        return { count, source: 'database', provider: config.type, fallback: false };
+      } catch {
+        markProjectViewedInSession(projectId);
+        return recordProjectViewLocally(projectId, true, true);
+      }
+    } finally {
+      inFlightProjectViewPromises.delete(projectId);
+    }
+  })();
+
+  inFlightProjectViewPromises.set(projectId, run);
+  return run;
 }
 
 /**

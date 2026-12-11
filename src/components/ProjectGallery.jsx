@@ -1,13 +1,14 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { AnimatePresence, motion, useInView, animate } from 'framer-motion';
 import { FaGithub } from 'react-icons/fa';
-import { FiArrowUpRight, FiEye, FiMaximize2 } from 'react-icons/fi';
+import { FiArrowUpRight, FiEye, FiMaximize2, FiSearch, FiTrendingUp, FiX } from 'react-icons/fi';
 import {
   PROJECTS,
   PROJECT_FILTERS,
   PROJECT_FILTER_COUNTS,
   filterProjects,
   getProjectBySlug,
+  sortProjects,
 } from '../data/projects';
 import { fetchProjectViewCounts, recordProjectView } from '../lib/visitTracker';
 import ProjectModal from './ProjectModal';
@@ -60,9 +61,17 @@ const Counter = ({ value, decimals = 0, suffix = '' }) => {
   );
 };
 
-const ProjectCase = ({ project, index, viewCount, onInspect }) => {
+const ProjectCase = ({
+  project,
+  index,
+  viewCount,
+  activeQuery,
+  onToggleTech,
+  onInspect,
+}) => {
   const figRef = useRef(null);
   const flipped = index % 2 === 1;
+  const normalizedQuery = activeQuery.trim().toLowerCase();
 
   const handleMove = (e) => {
     if (e.pointerType === 'touch') return;
@@ -107,7 +116,10 @@ const ProjectCase = ({ project, index, viewCount, onInspect }) => {
 
       <div className="pc-body">
         <div className="pc-meta mono">
-          <span className="pc-category">{project.category}</span>
+          <span className="pc-category">
+            {project.category}
+            {project.year ? ` · ${project.year}` : ''}
+          </span>
           <span className={`pc-status pc-status--${project.status.tone}`}>
             <i /> {project.status.label}
           </span>
@@ -147,9 +159,25 @@ const ProjectCase = ({ project, index, viewCount, onInspect }) => {
         </div>
 
         <div className="pc-footer">
-          <p className="pc-stack mono">
-            <span>stack:</span> {project.tech.join(' / ')}
-          </p>
+          <div className="pc-stack mono" role="group" aria-label={`Filter by ${project.title} technologies`}>
+            <span className="pc-stack-label">stack:</span>
+            <div className="pc-stack-list">
+              {project.tech.map((item) => {
+                const isSelected = normalizedQuery === item.toLowerCase();
+                return (
+                  <button
+                    key={item}
+                    type="button"
+                    className={`pc-stack-chip mono ${isSelected ? 'pc-stack-chip--active' : ''}`}
+                    aria-pressed={isSelected}
+                    onClick={() => onToggleTech(item)}
+                  >
+                    {item}
+                  </button>
+                );
+              })}
+            </div>
+          </div>
           <div className="pc-actions">
             <button
               type="button"
@@ -199,6 +227,9 @@ const ProjectCase = ({ project, index, viewCount, onInspect }) => {
             <img src={project.image} alt={`${project.title} preview`} loading="lazy" />
             <div className="pc-scan" />
             <div className="pc-spot" />
+            <span className="pc-frame-badge mono">
+              <FiMaximize2 size={11} aria-hidden="true" /> inspect
+            </span>
             <span className="pc-corner pc-corner--tl" />
             <span className="pc-corner pc-corner--tr" />
             <span className="pc-corner pc-corner--bl" />
@@ -222,6 +253,8 @@ const ProjectCase = ({ project, index, viewCount, onInspect }) => {
 
 const ProjectGallery = () => {
   const [activeFilter, setActiveFilter] = useState('All');
+  const [searchQuery, setSearchQuery] = useState('');
+  const [sortBy, setSortBy] = useState('featured');
   const [selectedProject, setSelectedProject] = useState(null);
   const [viewCounts, setViewCounts] = useState({});
 
@@ -265,10 +298,23 @@ const ProjectGallery = () => {
     };
   }, [trackProjectView]);
 
-  const visibleProjects = filterProjects(activeFilter);
+  const filteredProjects = filterProjects(activeFilter, searchQuery);
+  const visibleProjects = sortProjects(filteredProjects, sortBy, viewCounts);
   const selectedIndex = selectedProject
     ? visibleProjects.findIndex((item) => item.slug === selectedProject.slug)
     : -1;
+
+  const handleToggleTech = (techName) => {
+    setSearchQuery((prev) =>
+      prev.trim().toLowerCase() === techName.toLowerCase() ? '' : techName
+    );
+  };
+
+  const handleResetFilters = () => {
+    setActiveFilter('All');
+    setSearchQuery('');
+    setSortBy('featured');
+  };
 
   const handleInspectProject = (project) => {
     setSelectedProject(project);
@@ -328,21 +374,77 @@ const ProjectGallery = () => {
             );
           })}
         </div>
+
+        <div className="pc-toolbar">
+          <div className="pc-search">
+            <FiSearch size={14} className="pc-search-icon" aria-hidden="true" />
+            <input
+              type="search"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              placeholder="Filter by keyword or tech (e.g. FAISS, PyTorch)..."
+              aria-label="Filter projects by keyword or technology"
+              className="pc-search-input mono"
+            />
+            {searchQuery && (
+              <button
+                type="button"
+                className="pc-search-clear mono"
+                onClick={() => setSearchQuery('')}
+                aria-label="Clear search filter"
+              >
+                <FiX size={13} aria-hidden="true" />
+              </button>
+            )}
+          </div>
+
+          <div className="pc-sort" role="group" aria-label="Sort projects">
+            <button
+              type="button"
+              className={`pc-sort-btn mono ${sortBy === 'featured' ? 'pc-sort-btn--active' : ''}`}
+              aria-pressed={sortBy === 'featured'}
+              onClick={() => setSortBy('featured')}
+            >
+              featured
+            </button>
+            <button
+              type="button"
+              className={`pc-sort-btn mono ${sortBy === 'views' ? 'pc-sort-btn--active' : ''}`}
+              aria-pressed={sortBy === 'views'}
+              onClick={() => setSortBy('views')}
+            >
+              <FiTrendingUp size={12} aria-hidden="true" /> most viewed
+            </button>
+          </div>
+        </div>
       </motion.header>
 
-      <div className="pc-list">
-        <AnimatePresence mode="popLayout">
-          {visibleProjects.map((project, i) => (
-            <ProjectCase
-              key={project.id}
-              project={project}
-              index={i}
-              viewCount={viewCounts[project.slug]}
-              onInspect={handleInspectProject}
-            />
-          ))}
-        </AnimatePresence>
-      </div>
+      {visibleProjects.length > 0 ? (
+        <div className="pc-list">
+          <AnimatePresence mode="popLayout">
+            {visibleProjects.map((project, i) => (
+              <ProjectCase
+                key={project.id}
+                project={project}
+                index={i}
+                viewCount={viewCounts[project.slug]}
+                activeQuery={searchQuery}
+                onToggleTech={handleToggleTech}
+                onInspect={handleInspectProject}
+              />
+            ))}
+          </AnimatePresence>
+        </div>
+      ) : (
+        <div className="pc-empty glass-panel" role="status">
+          <p className="mono">
+            No builds match the current filter{searchQuery ? ` “${searchQuery.trim()}”` : ''}.
+          </p>
+          <button type="button" className="pc-btn mono" onClick={handleResetFilters}>
+            reset filters
+          </button>
+        </div>
+      )}
 
       <AnimatePresence>
         {selectedProject && (
