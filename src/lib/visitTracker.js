@@ -6,10 +6,12 @@ import {
 } from './dbConfig';
 
 const SESSION_KEY = 'portfolio_visit_recorded';
+const SESSION_DB_KEY = 'portfolio_db_visit_recorded';
 const SESSION_PROJECTS_KEY = 'portfolio_viewed_projects';
 const LOCAL_STORAGE_KEY = 'portfolio_local_visit_count';
 const LOCAL_DAILY_KEY = 'portfolio_daily_visit_count';
 const LOCAL_DAILY_HISTORY_KEY = 'portfolio_daily_history';
+const LOCAL_CACHED_DB_SNAPSHOT_KEY = 'portfolio_cached_visit_snapshot';
 const LOCAL_PROJECT_VIEWS_KEY = 'portfolio_project_views';
 const ROLLING_WINDOW_DAYS = 7;
 
@@ -276,6 +278,37 @@ function readLocalProjectViews() {
   );
 }
 
+function readCachedDbSnapshot() {
+  const cached = readJsonStorage(getStorage('localStorage'), LOCAL_CACHED_DB_SNAPSHOT_KEY, null);
+  if (!cached || typeof cached !== 'object') return null;
+  const count = parseNonNegativeNumber(cached.count);
+  if (count === null) return null;
+
+  return {
+    count,
+    todayCount: parseNonNegativeNumber(cached.todayCount),
+    weekCount: parseNonNegativeNumber(cached.weekCount),
+    dailySeries: Array.isArray(cached.dailySeries) ? cached.dailySeries : [],
+    syncedAt: typeof cached.syncedAt === 'string' ? cached.syncedAt : null,
+  };
+}
+
+function writeCachedDbSnapshot(result) {
+  const count = parseNonNegativeNumber(result?.count);
+  if (count === null) return;
+  writeStorage(
+    getStorage('localStorage'),
+    LOCAL_CACHED_DB_SNAPSHOT_KEY,
+    JSON.stringify({
+      count,
+      todayCount: parseNonNegativeNumber(result.todayCount),
+      weekCount: parseNonNegativeNumber(result.weekCount),
+      dailySeries: Array.isArray(result.dailySeries) ? result.dailySeries : [],
+      syncedAt: result.syncedAt ?? null,
+    })
+  );
+}
+
 function recordProjectViewLocally(projectId, fallback = false, increment = true) {
   const views = readLocalProjectViews();
   const currentCount = Number(views[projectId]) || 0;
@@ -301,6 +334,8 @@ export async function recordPortfolioVisit() {
       source: 'disabled',
       provider: 'none',
       fallback: false,
+      cached: false,
+      syncedAt: null,
     };
   }
 
@@ -310,36 +345,79 @@ export async function recordPortfolioVisit() {
 
   inFlightVisitPromise = (async () => {
     const session = getStorage('sessionStorage');
-    const alreadyCounted = readStorage(session, SESSION_KEY) === '1';
+    const alreadyLocalCounted = readStorage(session, SESSION_KEY) === '1';
+    const alreadyDbCounted = readStorage(session, SESSION_DB_KEY) === '1';
     const config = getAnalyticsProvider();
 
     try {
       let result;
       if (config.type === 'supabase') {
-        result = await trackWithSupabase(config, alreadyCounted);
+        result = await trackWithSupabase(config, alreadyDbCounted);
       } else if (config.type === 'custom') {
-        result = await trackWithCustomEndpoint(config, alreadyCounted);
+        result = await trackWithCustomEndpoint(config, alreadyDbCounted);
       } else {
-        result = trackLocally(alreadyCounted, false);
+        result = {
+          ...trackLocally(alreadyLocalCounted, false),
+          cached: false,
+          syncedAt: null,
+        };
       }
 
-      if (!alreadyCounted) {
+      if (!alreadyLocalCounted) {
         writeStorage(session, SESSION_KEY, '1');
+      }
+
+      if (config.type !== 'local') {
+        if (!alreadyDbCounted) {
+          writeStorage(session, SESSION_DB_KEY, '1');
+        }
+        const syncedResult = {
+          ...result,
+          cached: false,
+          syncedAt: new Date().toISOString(),
+        };
+        writeCachedDbSnapshot(syncedResult);
+        return syncedResult;
       }
 
       return result;
     } catch {
-      const fallbackResult = trackLocally(alreadyCounted, config.type !== 'local');
-      if (!alreadyCounted) {
+      const fallbackResult = trackLocally(alreadyLocalCounted, config.type !== 'local');
+      if (!alreadyLocalCounted) {
         writeStorage(session, SESSION_KEY, '1');
       }
-      return fallbackResult;
+
+      const cached = readCachedDbSnapshot();
+      if (cached) {
+        return {
+          ...fallbackResult,
+          count: Math.max(cached.count, fallbackResult.count),
+          todayCount: cached.todayCount ?? fallbackResult.todayCount,
+          weekCount: cached.weekCount ?? fallbackResult.weekCount,
+          dailySeries: cached.dailySeries.length ? cached.dailySeries : fallbackResult.dailySeries,
+          cached: true,
+          syncedAt: cached.syncedAt,
+        };
+      }
+
+      return {
+        ...fallbackResult,
+        cached: false,
+        syncedAt: null,
+      };
     } finally {
       inFlightVisitPromise = null;
     }
   })();
 
   return inFlightVisitPromise;
+}
+
+/**
+ * Re-fetch latest portfolio visit telemetry without double-counting an active session.
+ */
+export async function refreshPortfolioVisit() {
+  return recordPortfolioVisit();
 }
 
 /**

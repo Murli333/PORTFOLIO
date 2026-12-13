@@ -1,9 +1,18 @@
 import React, { useEffect, useState } from 'react';
-import { FiBarChart2, FiChevronDown, FiChevronUp, FiEye } from 'react-icons/fi';
-import { recordPortfolioVisit } from '../lib/visitTracker';
+import { FiBarChart2, FiChevronDown, FiChevronUp, FiEye, FiRefreshCw } from 'react-icons/fi';
+import { getDatabaseCapabilities } from '../lib/dbConfig';
+import { recordPortfolioVisit, refreshPortfolioVisit } from '../lib/visitTracker';
+
+function formatSyncTime(isoString) {
+  if (!isoString) return null;
+  const parsed = new Date(isoString);
+  if (Number.isNaN(parsed.getTime())) return null;
+  return `${parsed.toISOString().slice(11, 16)} UTC`;
+}
 
 const VisitCounter = () => {
   const [expanded, setExpanded] = useState(false);
+  const [refreshing, setRefreshing] = useState(false);
   const [state, setState] = useState({
     loading: true,
     count: null,
@@ -13,7 +22,11 @@ const VisitCounter = () => {
     source: 'local',
     provider: 'local',
     fallback: false,
+    cached: false,
+    syncedAt: null,
   });
+
+  const capabilities = getDatabaseCapabilities();
 
   useEffect(() => {
     let cancelled = false;
@@ -28,11 +41,23 @@ const VisitCounter = () => {
     };
   }, []);
 
+  const handleRefresh = async () => {
+    if (refreshing) return;
+    setRefreshing(true);
+    try {
+      const result = await refreshPortfolioVisit();
+      setState({ loading: false, ...result });
+    } finally {
+      setRefreshing(false);
+    }
+  };
+
   if (state.source === 'disabled') {
     return null;
   }
 
   const isLiveDb = state.source === 'database';
+  const syncTime = formatSyncTime(state.syncedAt);
   const badgeLabel = state.loading
     ? 'SYNCING'
     : isLiveDb
@@ -40,7 +65,9 @@ const VisitCounter = () => {
         ? 'DB · SUPABASE'
         : 'DB · API'
       : state.fallback
-        ? 'LOCAL FALLBACK'
+        ? state.cached
+          ? 'CACHED FALLBACK'
+          : 'LOCAL FALLBACK'
         : 'LOCAL';
 
   const tooltip = state.loading
@@ -48,7 +75,9 @@ const VisitCounter = () => {
     : isLiveDb
       ? `Live ${state.provider} visit counter`
       : state.fallback
-        ? 'Database unreachable — showing local fallback counter'
+        ? state.cached
+          ? 'Database unreachable — showing last synced snapshot'
+          : 'Database unreachable — showing local fallback counter'
         : 'Local preview counter (configure VITE_SUPABASE_URL & VITE_SUPABASE_ANON_KEY for live DB)';
 
   const hasToday = typeof state.todayCount === 'number';
@@ -130,9 +159,27 @@ const VisitCounter = () => {
         >
           <div style={styles.panelHeader}>
             <span>7-DAY UTC TELEMETRY</span>
-            <span style={{ color: isLiveDb ? '#3ddc97' : 'var(--accent-light)' }}>
-              {isLiveDb ? `${state.provider.toUpperCase()} CONNECTED` : 'LOCAL PREVIEW'}
-            </span>
+            <div style={styles.panelActions}>
+              <span style={{ color: isLiveDb ? '#3ddc97' : 'var(--accent-light)' }}>
+                {isLiveDb
+                  ? `${state.provider.toUpperCase()} CONNECTED`
+                  : state.fallback
+                    ? 'FALLBACK MODE'
+                    : 'LOCAL PREVIEW'}
+              </span>
+              <button
+                type="button"
+                className="mono"
+                style={styles.refreshBtn}
+                onClick={handleRefresh}
+                disabled={refreshing}
+                aria-label="Re-sync visit telemetry"
+                title="Re-sync visit telemetry"
+              >
+                <FiRefreshCw size={11} aria-hidden="true" />
+                {refreshing ? '...' : 'sync'}
+              </button>
+            </div>
           </div>
           <div style={styles.chart}>
             {state.dailySeries.map((day) => {
@@ -157,6 +204,20 @@ const VisitCounter = () => {
                 </div>
               );
             })}
+          </div>
+          <div style={styles.panelFooter}>
+            <span>
+              {isLiveDb && syncTime
+                ? `SYNCED ${syncTime}`
+                : state.cached && syncTime
+                  ? `CACHED ${syncTime}`
+                  : 'SESSION STORAGE'}
+            </span>
+            <span>
+              {capabilities.contactProvider !== 'none'
+                ? `CONTACT DB · ${capabilities.contactProvider.toUpperCase()}`
+                : 'CONTACT DB · UNSET'}
+            </span>
           </div>
         </div>
       )}
@@ -234,6 +295,35 @@ const styles = {
     gap: '12px',
     marginBottom: '10px',
     letterSpacing: '0.06em',
+  },
+  panelActions: {
+    display: 'inline-flex',
+    alignItems: 'center',
+    gap: '8px',
+  },
+  refreshBtn: {
+    display: 'inline-flex',
+    alignItems: 'center',
+    gap: '4px',
+    padding: '2px 7px',
+    borderRadius: '4px',
+    border: '1px solid var(--glass-border-hover)',
+    background: 'transparent',
+    color: 'var(--text-secondary)',
+    cursor: 'pointer',
+    fontSize: '0.62rem',
+  },
+  panelFooter: {
+    display: 'flex',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    gap: '10px',
+    marginTop: '10px',
+    paddingTop: '8px',
+    borderTop: '1px solid var(--glass-border)',
+    fontSize: '0.6rem',
+    opacity: 0.8,
+    letterSpacing: '0.05em',
   },
   chart: {
     display: 'grid',

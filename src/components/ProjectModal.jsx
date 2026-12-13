@@ -16,9 +16,11 @@ function getFocusableElements(container) {
 const ProjectModal = ({
   project,
   viewCount,
+  activeQuery = '',
   currentIndex = null,
   totalCount = 0,
   canNavigate = false,
+  onSelectTech,
   onPrev,
   onNext,
   onClose,
@@ -105,6 +107,7 @@ const ProjectModal = ({
   const formattedViews =
     typeof viewCount === 'number' ? viewCount.toLocaleString('en-US') : '—';
   const showPosition = typeof currentIndex === 'number' && totalCount > 1;
+  const normalizedQuery = activeQuery.trim().toLowerCase();
 
   const handleCopyLink = async () => {
     const shareUrl = `${window.location.origin}${window.location.pathname}?project=${encodeURIComponent(project.slug)}#work`;
@@ -284,12 +287,26 @@ const ProjectModal = ({
 
             <div className="pc-modal-stack">
               <span className="pc-pipeline-label mono">// stack</span>
-              <div className="pc-modal-tags">
-                {project.tech.map((item) => (
-                  <span key={item} className="pc-tag mono">
-                    {item}
-                  </span>
-                ))}
+              <div className="pc-modal-tags" role="group" aria-label={`Filter projects by ${project.title} technologies`}>
+                {project.tech.map((item) => {
+                  const isSelected = normalizedQuery === item.toLowerCase();
+                  return onSelectTech ? (
+                    <button
+                      key={item}
+                      type="button"
+                      className={`pc-tag pc-tag--btn mono ${isSelected ? 'pc-tag--active' : ''}`}
+                      aria-pressed={isSelected}
+                      onClick={() => onSelectTech(item)}
+                      title={`Filter projects by ${item}`}
+                    >
+                      {item}
+                    </button>
+                  ) : (
+                    <span key={item} className="pc-tag mono">
+                      {item}
+                    </span>
+                  );
+                })}
               </div>
             </div>
 

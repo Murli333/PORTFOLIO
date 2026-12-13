@@ -257,6 +257,7 @@ const ProjectGallery = () => {
   const [sortBy, setSortBy] = useState('featured');
   const [selectedProject, setSelectedProject] = useState(null);
   const [viewCounts, setViewCounts] = useState({});
+  const searchInputRef = useRef(null);
 
   const trackProjectView = useCallback((slug) => {
     recordProjectView(slug).then((result) => {
@@ -298,8 +299,26 @@ const ProjectGallery = () => {
     };
   }, [trackProjectView]);
 
+  useEffect(() => {
+    const handleShortcut = (e) => {
+      if (e.key !== '/' || e.metaKey || e.ctrlKey || e.altKey || selectedProject) return;
+      const target = e.target;
+      const tag = target?.tagName;
+      if (tag === 'INPUT' || tag === 'TEXTAREA' || tag === 'SELECT' || target?.isContentEditable) {
+        return;
+      }
+      e.preventDefault();
+      searchInputRef.current?.focus();
+    };
+
+    window.addEventListener('keydown', handleShortcut);
+    return () => window.removeEventListener('keydown', handleShortcut);
+  }, [selectedProject]);
+
   const filteredProjects = filterProjects(activeFilter, searchQuery);
   const visibleProjects = sortProjects(filteredProjects, sortBy, viewCounts);
+  const hasActiveFilters =
+    activeFilter !== 'All' || searchQuery.trim().length > 0 || sortBy !== 'featured';
   const selectedIndex = selectedProject
     ? visibleProjects.findIndex((item) => item.slug === selectedProject.slug)
     : -1;
@@ -325,6 +344,11 @@ const ProjectGallery = () => {
   const handleCloseProject = () => {
     setSelectedProject(null);
     writeProjectSlugToUrl(null);
+  };
+
+  const handleSelectTechFromModal = (techName) => {
+    handleToggleTech(techName);
+    handleCloseProject();
   };
 
   const handleStepProject = (direction) => {
@@ -379,14 +403,22 @@ const ProjectGallery = () => {
           <div className="pc-search">
             <FiSearch size={14} className="pc-search-icon" aria-hidden="true" />
             <input
+              ref={searchInputRef}
               type="search"
               value={searchQuery}
               onChange={(e) => setSearchQuery(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === 'Escape' && searchQuery) {
+                  e.stopPropagation();
+                  setSearchQuery('');
+                }
+              }}
               placeholder="Filter by keyword or tech (e.g. FAISS, PyTorch)..."
               aria-label="Filter projects by keyword or technology"
+              aria-keyshortcuts="/"
               className="pc-search-input mono"
             />
-            {searchQuery && (
+            {searchQuery ? (
               <button
                 type="button"
                 className="pc-search-clear mono"
@@ -395,6 +427,10 @@ const ProjectGallery = () => {
               >
                 <FiX size={13} aria-hidden="true" />
               </button>
+            ) : (
+              <kbd className="pc-search-kbd mono" aria-hidden="true" title="Press / to search">
+                /
+              </kbd>
             )}
           </div>
 
@@ -416,7 +452,21 @@ const ProjectGallery = () => {
               <FiTrendingUp size={12} aria-hidden="true" /> most viewed
             </button>
           </div>
+
+          {hasActiveFilters && (
+            <button
+              type="button"
+              className="pc-reset-btn mono"
+              onClick={handleResetFilters}
+            >
+              <FiX size={12} aria-hidden="true" /> reset
+            </button>
+          )}
         </div>
+
+        <p className="pc-sr-only" aria-live="polite">
+          Showing {visibleProjects.length} of {PROJECTS.length} projects.
+        </p>
       </motion.header>
 
       {visibleProjects.length > 0 ? (
@@ -451,9 +501,11 @@ const ProjectGallery = () => {
           <ProjectModal
             project={selectedProject}
             viewCount={viewCounts[selectedProject.slug]}
+            activeQuery={searchQuery}
             currentIndex={selectedIndex >= 0 ? selectedIndex + 1 : null}
             totalCount={visibleProjects.length}
             canNavigate={visibleProjects.length > 1 && selectedIndex >= 0}
+            onSelectTech={handleSelectTechFromModal}
             onPrev={() => handleStepProject(-1)}
             onNext={() => handleStepProject(1)}
             onClose={handleCloseProject}

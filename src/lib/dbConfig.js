@@ -104,6 +104,8 @@ export function getDatabaseCapabilities() {
     hasSupabase: Boolean(supabase),
     hasCustomAnalytics: Boolean(customAnalytics),
     hasCustomContact: Boolean(customContact),
+    visitTrackingEnabled: isVisitTrackingEnabled(),
+    timeoutMs: getDbTimeoutMs(),
     analyticsProvider: supabase ? 'supabase' : customAnalytics ? 'custom' : 'local',
     contactProvider: supabase ? 'supabase' : customContact ? 'custom' : 'none',
   };
