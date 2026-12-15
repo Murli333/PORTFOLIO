@@ -8,25 +8,56 @@ import {
   PROJECT_FILTER_COUNTS,
   filterProjects,
   getProjectBySlug,
+  normalizeProjectFilter,
+  normalizeProjectSort,
   sortProjects,
 } from '../data/projects';
 import { fetchProjectViewCounts, recordProjectView } from '../lib/visitTracker';
 import ProjectModal from './ProjectModal';
 import './ProjectGallery.css';
 
-function readProjectSlugFromUrl() {
-  if (typeof window === 'undefined') return null;
-  return new URLSearchParams(window.location.search).get('project');
+function readGalleryStateFromUrl() {
+  if (typeof window === 'undefined') {
+    return { category: 'All', query: '', sort: 'featured', projectSlug: null };
+  }
+  const params = new URLSearchParams(window.location.search);
+  return {
+    category: normalizeProjectFilter(params.get('category')),
+    query: params.get('q') ?? '',
+    sort: normalizeProjectSort(params.get('sort')),
+    projectSlug: params.get('project'),
+  };
 }
 
-function writeProjectSlugToUrl(slug) {
+function writeGalleryStateToUrl({ category, query, sort, projectSlug }) {
   if (typeof window === 'undefined') return;
   const url = new URL(window.location.href);
-  if (slug) {
-    url.searchParams.set('project', slug);
+
+  if (category && category !== 'All') {
+    url.searchParams.set('category', category);
+  } else {
+    url.searchParams.delete('category');
+  }
+
+  const cleanQuery = query.trim();
+  if (cleanQuery) {
+    url.searchParams.set('q', cleanQuery);
+  } else {
+    url.searchParams.delete('q');
+  }
+
+  if (sort && sort !== 'featured') {
+    url.searchParams.set('sort', sort);
+  } else {
+    url.searchParams.delete('sort');
+  }
+
+  if (projectSlug) {
+    url.searchParams.set('project', projectSlug);
   } else {
     url.searchParams.delete('project');
   }
+
   const nextUrl = `${url.pathname}${url.search}${url.hash}`;
   const currentUrl = `${window.location.pathname}${window.location.search}${window.location.hash}`;
   if (nextUrl !== currentUrl) {
@@ -41,6 +72,10 @@ const Counter = ({ value, decimals = 0, suffix = '' }) => {
 
   useEffect(() => {
     if (!inView) return;
+    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      setDisplay(value);
+      return;
+    }
     const controls = animate(0, value, {
       duration: 1.6,
       ease: [0.16, 1, 0.3, 1],
@@ -252,12 +287,16 @@ const ProjectCase = ({
 };
 
 const ProjectGallery = () => {
-  const [activeFilter, setActiveFilter] = useState('All');
-  const [searchQuery, setSearchQuery] = useState('');
-  const [sortBy, setSortBy] = useState('featured');
-  const [selectedProject, setSelectedProject] = useState(null);
+  const initialUrlState = readGalleryStateFromUrl();
+  const [activeFilter, setActiveFilter] = useState(initialUrlState.category);
+  const [searchQuery, setSearchQuery] = useState(initialUrlState.query);
+  const [sortBy, setSortBy] = useState(initialUrlState.sort);
+  const [selectedProject, setSelectedProject] = useState(() =>
+    getProjectBySlug(initialUrlState.projectSlug)
+  );
   const [viewCounts, setViewCounts] = useState({});
   const searchInputRef = useRef(null);
+  const initialSlugRef = useRef(initialUrlState.projectSlug);
 
   const trackProjectView = useCallback((slug) => {
     recordProjectView(slug).then((result) => {
@@ -278,14 +317,17 @@ const ProjectGallery = () => {
       }
     });
 
-    const initialProject = getProjectBySlug(readProjectSlugFromUrl());
+    const initialProject = getProjectBySlug(initialSlugRef.current);
     if (initialProject) {
-      setSelectedProject(initialProject);
       trackProjectView(initialProject.slug);
     }
 
     const handlePopState = () => {
-      const nextProject = getProjectBySlug(readProjectSlugFromUrl());
+      const nextState = readGalleryStateFromUrl();
+      setActiveFilter(nextState.category);
+      setSearchQuery(nextState.query);
+      setSortBy(nextState.sort);
+      const nextProject = getProjectBySlug(nextState.projectSlug);
       setSelectedProject(nextProject);
       if (nextProject) {
         trackProjectView(nextProject.slug);
@@ -298,6 +340,15 @@ const ProjectGallery = () => {
       window.removeEventListener('popstate', handlePopState);
     };
   }, [trackProjectView]);
+
+  useEffect(() => {
+    writeGalleryStateToUrl({
+      category: activeFilter,
+      query: searchQuery,
+      sort: sortBy,
+      projectSlug: selectedProject?.slug ?? null,
+    });
+  }, [activeFilter, searchQuery, sortBy, selectedProject]);
 
   useEffect(() => {
     const handleShortcut = (e) => {
@@ -317,6 +368,10 @@ const ProjectGallery = () => {
 
   const filteredProjects = filterProjects(activeFilter, searchQuery);
   const visibleProjects = sortProjects(filteredProjects, sortBy, viewCounts);
+  const totalProjectViews = Object.values(viewCounts).reduce(
+    (sum, count) => sum + (Number(count) || 0),
+    0
+  );
   const hasActiveFilters =
     activeFilter !== 'All' || searchQuery.trim().length > 0 || sortBy !== 'featured';
   const selectedIndex = selectedProject
@@ -337,17 +392,20 @@ const ProjectGallery = () => {
 
   const handleInspectProject = (project) => {
     setSelectedProject(project);
-    writeProjectSlugToUrl(project.slug);
     trackProjectView(project.slug);
   };
 
   const handleCloseProject = () => {
     setSelectedProject(null);
-    writeProjectSlugToUrl(null);
   };
 
   const handleSelectTechFromModal = (techName) => {
     handleToggleTech(techName);
+    handleCloseProject();
+  };
+
+  const handleSelectCategoryFromModal = (filterTag) => {
+    setActiveFilter(filterTag);
     handleCloseProject();
   };
 
@@ -371,6 +429,11 @@ const ProjectGallery = () => {
           <span className="pc-dot" /> index of builds —{' '}
           {String(visibleProjects.length).padStart(2, '0')} of{' '}
           {String(PROJECTS.length).padStart(2, '0')} entries
+          {totalProjectViews > 0 && (
+            <span className="pc-eyebrow-views">
+              · {totalProjectViews.toLocaleString('en-US')} reads
+            </span>
+          )}
         </p>
         <h2 className="pc-heading">
           Selected <em>work</em>
@@ -506,6 +569,7 @@ const ProjectGallery = () => {
             totalCount={visibleProjects.length}
             canNavigate={visibleProjects.length > 1 && selectedIndex >= 0}
             onSelectTech={handleSelectTechFromModal}
+            onSelectCategory={handleSelectCategoryFromModal}
             onPrev={() => handleStepProject(-1)}
             onNext={() => handleStepProject(1)}
             onClose={handleCloseProject}

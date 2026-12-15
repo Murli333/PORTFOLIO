@@ -10,6 +10,14 @@ function formatSyncTime(isoString) {
   return `${parsed.toISOString().slice(11, 16)} UTC`;
 }
 
+const FALLBACK_REASON_LABELS = {
+  offline: 'OFFLINE',
+  timeout: 'TIMEOUT',
+  http_error: 'HTTP ERR',
+  invalid_response: 'BAD PAYLOAD',
+  unreachable: 'UNREACHABLE',
+};
+
 const VisitCounter = () => {
   const [expanded, setExpanded] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
@@ -24,6 +32,7 @@ const VisitCounter = () => {
     fallback: false,
     cached: false,
     syncedAt: null,
+    errorReason: null,
   });
 
   const capabilities = getDatabaseCapabilities();
@@ -40,6 +49,32 @@ const VisitCounter = () => {
       cancelled = true;
     };
   }, []);
+
+  useEffect(() => {
+    if (!state.fallback) return undefined;
+
+    const handleOnline = () => {
+      refreshPortfolioVisit().then((result) => {
+        setState({ loading: false, ...result });
+      });
+    };
+
+    window.addEventListener('online', handleOnline);
+    return () => window.removeEventListener('online', handleOnline);
+  }, [state.fallback]);
+
+  useEffect(() => {
+    if (!expanded) return undefined;
+
+    const handleKeyDown = (e) => {
+      if (e.key === 'Escape') {
+        setExpanded(false);
+      }
+    };
+
+    window.addEventListener('keydown', handleKeyDown);
+    return () => window.removeEventListener('keydown', handleKeyDown);
+  }, [expanded]);
 
   const handleRefresh = async () => {
     if (refreshing) return;
@@ -58,6 +93,9 @@ const VisitCounter = () => {
 
   const isLiveDb = state.source === 'database';
   const syncTime = formatSyncTime(state.syncedAt);
+  const reasonLabel = state.errorReason
+    ? FALLBACK_REASON_LABELS[state.errorReason] ?? 'UNREACHABLE'
+    : null;
   const badgeLabel = state.loading
     ? 'SYNCING'
     : isLiveDb
@@ -76,8 +114,8 @@ const VisitCounter = () => {
       ? `Live ${state.provider} visit counter`
       : state.fallback
         ? state.cached
-          ? 'Database unreachable — showing last synced snapshot'
-          : 'Database unreachable — showing local fallback counter'
+          ? `Database ${reasonLabel?.toLowerCase() || 'unreachable'} — showing last synced snapshot`
+          : `Database ${reasonLabel?.toLowerCase() || 'unreachable'} — showing local fallback counter`
         : 'Local preview counter (configure VITE_SUPABASE_URL & VITE_SUPABASE_ANON_KEY for live DB)';
 
   const hasToday = typeof state.todayCount === 'number';
@@ -164,7 +202,9 @@ const VisitCounter = () => {
                 {isLiveDb
                   ? `${state.provider.toUpperCase()} CONNECTED`
                   : state.fallback
-                    ? 'FALLBACK MODE'
+                    ? reasonLabel
+                      ? `FALLBACK · ${reasonLabel}`
+                      : 'FALLBACK MODE'
                     : 'LOCAL PREVIEW'}
               </span>
               <button

@@ -21,6 +21,7 @@ const ProjectModal = ({
   totalCount = 0,
   canNavigate = false,
   onSelectTech,
+  onSelectCategory,
   onPrev,
   onNext,
   onClose,
@@ -243,7 +244,22 @@ const ProjectModal = ({
 
           <div className="pc-modal-content">
             <div className="pc-meta mono">
-              <span className="pc-category">{project.category}</span>
+              <div className="pc-meta-group">
+                {onSelectCategory && project.filterTag ? (
+                  <button
+                    type="button"
+                    className="pc-category-btn mono"
+                    onClick={() => onSelectCategory(project.filterTag)}
+                    title={`Filter projects by ${project.filterTag}`}
+                    aria-label={`Filter projects by ${project.filterTag}`}
+                  >
+                    {project.category}
+                  </button>
+                ) : (
+                  <span className="pc-category">{project.category}</span>
+                )}
+                {project.role && <span className="pc-modal-role">{project.role}</span>}
+              </div>
               <span className={`pc-status pc-status--${project.status.tone}`}>
                 <i /> {project.status.label}
               </span>

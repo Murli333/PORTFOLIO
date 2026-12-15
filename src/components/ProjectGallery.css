@@ -1,6 +1,7 @@
 .pc-section { padding: 120px 8%; position: relative; z-index: 1; }
 .pc-header { max-width: 760px; margin-bottom: 90px; }
-.pc-eyebrow { font-size: .75rem; text-transform: uppercase; letter-spacing: .15em; color: var(--accent-light); display: flex; align-items: center; gap: 10px; margin-bottom: 18px; }
+.pc-eyebrow { font-size: .75rem; text-transform: uppercase; letter-spacing: .15em; color: var(--accent-light); display: flex; align-items: center; flex-wrap: wrap; gap: 10px; margin-bottom: 18px; }
+.pc-eyebrow-views { color: var(--text-secondary); }
 .pc-dot { width: 8px; height: 8px; border-radius: 50%; background: var(--accent-light); box-shadow: 0 0 12px var(--accent); animation: pc-pulse 2s infinite; }
 @keyframes pc-pulse { 50% { opacity: .3; } }
 .pc-heading { font-size: clamp(2.8rem, 7vw, 5.5rem); letter-spacing: -.05em; line-height: .95; }
@@ -42,8 +43,12 @@
 .pc-index-num { font-family: 'JetBrains Mono', monospace; font-size: 3.5rem; font-weight: 700; color: transparent; -webkit-text-stroke: 1px var(--glass-border-hover); }
 .pc-index-code { writing-mode: vertical-rl; font-size: .7rem; letter-spacing: .3em; color: var(--text-secondary); opacity: .6; }
 
-.pc-meta { display: flex; justify-content: space-between; gap: 12px; font-size: .72rem; text-transform: uppercase; letter-spacing: .1em; margin-bottom: 16px; }
+.pc-meta { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; font-size: .72rem; text-transform: uppercase; letter-spacing: .1em; margin-bottom: 16px; }
+.pc-meta-group { display: flex; flex-direction: column; gap: 4px; }
 .pc-category { color: var(--accent-light); }
+.pc-category-btn { padding: 0; border: 0; background: transparent; color: var(--accent-light); font-size: inherit; text-transform: inherit; letter-spacing: inherit; text-align: left; cursor: pointer; text-decoration: underline; text-decoration-color: rgba(124, 136, 235, .35); text-underline-offset: 4px; transition: color .2s, text-decoration-color .2s; }
+.pc-category-btn:hover { color: var(--text-primary); text-decoration-color: var(--accent-light); }
+.pc-modal-role { font-size: .66rem; color: var(--text-secondary); letter-spacing: .06em; }
 .pc-status { display: inline-flex; align-items: center; gap: 6px; padding: 3px 10px; border: 1px solid var(--glass-border-hover); border-radius: 99px; color: var(--text-primary); }
 .pc-status i { width: 6px; height: 6px; border-radius: 50%; background: #888; }
 .pc-status--live i { background: #3ddc97; box-shadow: 0 0 8px #3ddc97; }
@@ -86,6 +91,7 @@
 .pc-search-clear:focus-visible,
 .pc-reset-btn:focus-visible,
 .pc-tag--btn:focus-visible,
+.pc-category-btn:focus-visible,
 .pc-figure-trigger:focus-visible,
 .pc-modal-close:focus-visible,
 .pc-modal-copy:focus-visible,
@@ -106,7 +112,7 @@
 .pc-frame-badge { position: absolute; right: 14px; bottom: 14px; display: inline-flex; align-items: center; gap: 5px; padding: 5px 10px; border-radius: 99px; border: 1px solid var(--glass-border-hover); background: rgba(10, 10, 11, .78); color: var(--text-primary); font-size: .68rem; letter-spacing: .04em; opacity: 0; transform: translate3d(0, 4px, 14px); transition: opacity .2s, transform .2s; pointer-events: none; }
 .pc-figure:hover .pc-frame-badge,
 .pc-figure-trigger:focus-visible .pc-frame-badge { opacity: 1; transform: translate3d(0, 0, 14px); }
-.pc-corner { position: absolute; width: 16px; height: 16px; border: 0 solid var(--accent-light); }
+.pc-corner { position: absolute; width: 16px; height: 16px; border: 0 solid var(--accent-light); transform: translateZ(12px); }
 .pc-corner--tl { top: 10px; left: 10px; border-top-width: 2px; border-left-width: 2px; }
 .pc-corner--tr { top: 10px; right: 10px; border-top-width: 2px; border-right-width: 2px; }
 .pc-corner--bl { bottom: 10px; left: 10px; border-bottom-width: 2px; border-left-width: 2px; }
@@ -176,5 +182,5 @@
 
 @media (prefers-reduced-motion: reduce) {
   .pc-dot, .pc-status--wip i { animation: none; }
-  .pc-figure-trigger, .pc-frame img, .pc-frame-badge, .pc-btn, .pc-filter-btn, .pc-stack-chip, .pc-sort-btn, .pc-reset-btn, .pc-tag--btn, .pc-modal-nav-btn, .pc-modal-copy, .pc-modal-close { transition: none; transform: none; }
+  .pc-figure-trigger, .pc-frame img, .pc-frame-badge, .pc-corner, .pc-btn, .pc-filter-btn, .pc-stack-chip, .pc-sort-btn, .pc-reset-btn, .pc-tag--btn, .pc-category-btn, .pc-modal-nav-btn, .pc-modal-copy, .pc-modal-close { transition: none; transform: none; }
 }

@@ -22,8 +22,10 @@ export function getSupabaseConfig() {
   const isConfigured =
     Boolean(url && key) &&
     isValidHttpUrl(url) &&
+    !/\s/.test(key) &&
     !url.includes('your-project-ref') &&
-    !key.includes('your-supabase-anon-key');
+    !key.includes('your-supabase-anon-key') &&
+    !key.includes('your_supabase_anon_key');
 
   return isConfigured ? { url, key } : null;
 }
@@ -104,11 +106,34 @@ export function getDatabaseCapabilities() {
     hasSupabase: Boolean(supabase),
     hasCustomAnalytics: Boolean(customAnalytics),
     hasCustomContact: Boolean(customContact),
+    analyticsConfigured: Boolean(supabase || customAnalytics),
     visitTrackingEnabled: isVisitTrackingEnabled(),
     timeoutMs: getDbTimeoutMs(),
     analyticsProvider: supabase ? 'supabase' : customAnalytics ? 'custom' : 'local',
     contactProvider: supabase ? 'supabase' : customContact ? 'custom' : 'none',
   };
+}
+
+/**
+ * Map a failed database fetch or response into a safe, non-secret diagnostic code.
+ */
+export function classifyDatabaseError(error) {
+  if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+    return 'offline';
+  }
+  if (error?.message === 'Network offline') {
+    return 'offline';
+  }
+  if (error?.name === 'AbortError') {
+    return 'timeout';
+  }
+  if (typeof error?.status === 'number') {
+    return 'http_error';
+  }
+  if (error?.code === 'INVALID_RESPONSE') {
+    return 'invalid_response';
+  }
+  return 'unreachable';
 }
 
 /**

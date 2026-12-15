@@ -8,6 +8,7 @@ export const PROJECTS = [
     subtitle: 'Career Resilience System',
     category: 'LLM & Semantic Search',
     filterTag: 'LLM & Search',
+    role: 'Solo Architect · NLP & Backend',
     status: { label: 'Shipped', tone: 'done' },
     outcome: 'Sub-second semantic resume matching across 6,520 listings with structured skill-gap roadmaps.',
     desc: 'Semantic job-matching engine that matches resumes against 6,520 tech listings using Sentence-Transformers & FAISS, with a spaCy skill extractor (251 skills, 21 categories), skill-gap roadmaps, Google Gemini AI-exposure resilience scores, and FastAPI endpoints.',
@@ -36,6 +37,7 @@ export const PROJECTS = [
     subtitle: 'Offline LLM Framework',
     category: 'Local LLM Inference',
     filterTag: 'Local LLM',
+    role: 'Author · Inference & Tooling',
     status: { label: 'In progress', tone: 'wip' },
     outcome: '100% air-gapped conversational inference on local GPU hardware with zero external API calls.',
     desc: 'Local conversational AI framework powered by TinyLlama-1.1B-Chat with GPU-accelerated inference via PyTorch and Accelerate for offline LLM execution.',
@@ -63,6 +65,7 @@ export const PROJECTS = [
     subtitle: 'Movie Recommendation System',
     category: 'Recommendation Engine',
     filterTag: 'Recommendations',
+    role: 'Full-Stack ML Developer',
     status: { label: 'Live', tone: 'live' },
     outcome: 'Deployed real-time cosine similarity retrieval over 5,000 films enriched with live TMDB metadata.',
     desc: 'Content-based recommendation engine across 5,000 movies using TF-IDF, CountVectorizer, and cosine similarity with live TMDB API details and posters.',
@@ -113,12 +116,28 @@ export function filterProjects(activeFilter, query = '') {
       project.subtitle,
       project.codename,
       project.category,
+      project.role,
+      project.year,
       project.desc,
+      project.outcome,
+      ...(project.highlights ?? []),
       ...project.tech,
       ...project.pipeline,
     ];
-    return searchableFields.some((field) => field.toLowerCase().includes(normalizedQuery));
+    return searchableFields.some(
+      (field) => typeof field === 'string' && field.toLowerCase().includes(normalizedQuery)
+    );
   });
+}
+
+export function normalizeProjectFilter(value) {
+  if (!value) return 'All';
+  const normalized = value.trim().toLowerCase();
+  return PROJECT_FILTERS.find((item) => item.toLowerCase() === normalized) ?? 'All';
+}
+
+export function normalizeProjectSort(value) {
+  return value === 'views' ? 'views' : 'featured';
 }
 
 /**
