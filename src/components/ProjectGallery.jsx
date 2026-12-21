@@ -1,7 +1,6 @@
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { AnimatePresence, motion, useInView, animate } from 'framer-motion';
-import { FaGithub } from 'react-icons/fa';
-import { FiArrowUpRight, FiEye, FiMaximize2, FiSearch, FiTrendingUp, FiX } from 'react-icons/fi';
+import { AnimatePresence, motion } from 'framer-motion';
+import { FiSearch, FiTrendingUp, FiX } from 'react-icons/fi';
 import {
   PROJECTS,
   PROJECT_FILTERS,
@@ -12,7 +11,12 @@ import {
   normalizeProjectSort,
   sortProjects,
 } from '../data/projects';
-import { fetchProjectViewCounts, recordProjectView } from '../lib/visitTracker';
+import {
+  fetchProjectViewCounts,
+  recordProjectView,
+  syncPendingProjectViews,
+} from '../lib/visitTracker';
+import ProjectCard from './ProjectCard';
 import ProjectModal from './ProjectModal';
 import './ProjectGallery.css';
 
@@ -65,227 +69,6 @@ function writeGalleryStateToUrl({ category, query, sort, projectSlug }) {
   }
 }
 
-const Counter = ({ value, decimals = 0, suffix = '' }) => {
-  const ref = useRef(null);
-  const inView = useInView(ref, { once: true, margin: '-80px' });
-  const [display, setDisplay] = useState(0);
-
-  useEffect(() => {
-    if (!inView) return;
-    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
-      setDisplay(value);
-      return;
-    }
-    const controls = animate(0, value, {
-      duration: 1.6,
-      ease: [0.16, 1, 0.3, 1],
-      onUpdate: (v) => setDisplay(v),
-    });
-    return () => controls.stop();
-  }, [inView, value]);
-
-  const formatted = decimals
-    ? display.toFixed(decimals)
-    : Math.round(display).toLocaleString('en-US');
-
-  return (
-    <span ref={ref}>
-      {formatted}
-      {suffix}
-    </span>
-  );
-};
-
-const ProjectCase = ({
-  project,
-  index,
-  viewCount,
-  activeQuery,
-  onToggleTech,
-  onInspect,
-}) => {
-  const figRef = useRef(null);
-  const flipped = index % 2 === 1;
-  const normalizedQuery = activeQuery.trim().toLowerCase();
-
-  const handleMove = (e) => {
-    if (e.pointerType === 'touch') return;
-    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-
-    const el = figRef.current;
-    if (!el) return;
-    const r = el.getBoundingClientRect();
-    if (!r.width || !r.height) return;
-
-    const px = (e.clientX - r.left) / r.width;
-    const py = (e.clientY - r.top) / r.height;
-    el.style.setProperty('--mx', `${px * 100}%`);
-    el.style.setProperty('--my', `${py * 100}%`);
-    el.style.setProperty('--rx', `${((0.5 - py) * 5).toFixed(2)}deg`);
-    el.style.setProperty('--ry', `${((px - 0.5) * 6).toFixed(2)}deg`);
-  };
-
-  const handleLeave = () => {
-    const el = figRef.current;
-    if (!el) return;
-    el.style.setProperty('--mx', '50%');
-    el.style.setProperty('--my', '50%');
-    el.style.setProperty('--rx', '0deg');
-    el.style.setProperty('--ry', '0deg');
-  };
-
-  return (
-    <motion.article
-      layout
-      className={`pc-case ${flipped ? 'pc-case--flip' : ''}`}
-      initial={{ opacity: 0, y: 40 }}
-      whileInView={{ opacity: 1, y: 0 }}
-      exit={{ opacity: 0, y: -20 }}
-      viewport={{ once: true, amount: 0.15 }}
-      transition={{ duration: 0.7, ease: [0.16, 1, 0.3, 1] }}
-    >
-      <div className="pc-index" aria-hidden="true">
-        <span className="pc-index-num">{project.id}</span>
-        <span className="pc-index-code mono">{project.codename}</span>
-      </div>
-
-      <div className="pc-body">
-        <div className="pc-meta mono">
-          <span className="pc-category">
-            {project.category}
-            {project.year ? ` · ${project.year}` : ''}
-          </span>
-          <span className={`pc-status pc-status--${project.status.tone}`}>
-            <i /> {project.status.label}
-          </span>
-        </div>
-
-        <h3 className="pc-title">
-          {project.title}
-          <span className="pc-subtitle">{project.subtitle}</span>
-        </h3>
-
-        <p className="pc-desc">{project.desc}</p>
-
-        <dl className="pc-metrics">
-          {project.metrics.map((m) => (
-            <div key={m.label} className="pc-metric">
-              <dt className="mono">{m.label}</dt>
-              <dd>
-                <Counter value={m.value} decimals={m.decimals} suffix={m.suffix} />
-              </dd>
-            </div>
-          ))}
-        </dl>
-
-        <div className="pc-pipeline" aria-label="System pipeline">
-          <span className="pc-pipeline-label mono">// pipeline</span>
-          <ol>
-            {project.pipeline.map((step, i) => (
-              <li
-                key={step}
-                className="mono"
-                style={{ '--i': i, '--n': project.pipeline.length }}
-              >
-                {step}
-              </li>
-            ))}
-          </ol>
-        </div>
-
-        <div className="pc-footer">
-          <div className="pc-stack mono" role="group" aria-label={`Filter by ${project.title} technologies`}>
-            <span className="pc-stack-label">stack:</span>
-            <div className="pc-stack-list">
-              {project.tech.map((item) => {
-                const isSelected = normalizedQuery === item.toLowerCase();
-                return (
-                  <button
-                    key={item}
-                    type="button"
-                    className={`pc-stack-chip mono ${isSelected ? 'pc-stack-chip--active' : ''}`}
-                    aria-pressed={isSelected}
-                    onClick={() => onToggleTech(item)}
-                  >
-                    {item}
-                  </button>
-                );
-              })}
-            </div>
-          </div>
-          <div className="pc-actions">
-            <button
-              type="button"
-              className="pc-btn mono"
-              onClick={() => onInspect(project)}
-            >
-              <FiMaximize2 size={13} aria-hidden="true" /> case study
-            </button>
-            {project.github && (
-              <a
-                href={project.github}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="pc-btn mono"
-              >
-                <FaGithub size={14} aria-hidden="true" /> source
-              </a>
-            )}
-            {project.link && (
-              <a
-                href={project.link}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="pc-btn pc-btn--solid mono"
-              >
-                live demo <FiArrowUpRight size={15} aria-hidden="true" />
-              </a>
-            )}
-          </div>
-        </div>
-      </div>
-
-      <figure
-        className="pc-figure"
-        ref={figRef}
-        onPointerMove={handleMove}
-        onPointerLeave={handleLeave}
-        onPointerCancel={handleLeave}
-      >
-        <button
-          type="button"
-          className="pc-figure-trigger"
-          onClick={() => onInspect(project)}
-          aria-label={`Inspect ${project.title} case study`}
-        >
-          <div className="pc-frame">
-            <img src={project.image} alt={`${project.title} preview`} loading="lazy" />
-            <div className="pc-scan" />
-            <div className="pc-spot" />
-            <span className="pc-frame-badge mono">
-              <FiMaximize2 size={11} aria-hidden="true" /> inspect
-            </span>
-            <span className="pc-corner pc-corner--tl" />
-            <span className="pc-corner pc-corner--tr" />
-            <span className="pc-corner pc-corner--bl" />
-            <span className="pc-corner pc-corner--br" />
-          </div>
-        </button>
-        <figcaption className="mono">
-          <span>FIG.{project.id}</span>
-          <span className="pc-rule" />
-          {typeof viewCount === 'number' && viewCount > 0 && (
-            <span className="pc-figure-views" title="Case study views">
-              <FiEye size={11} aria-hidden="true" /> {viewCount.toLocaleString('en-US')}
-            </span>
-          )}
-          <span>{project.title.toLowerCase().replace(/\s+/g, '_')}</span>
-        </figcaption>
-      </figure>
-    </motion.article>
-  );
-};
-
 const ProjectGallery = () => {
   const initialUrlState = readGalleryStateFromUrl();
   const [activeFilter, setActiveFilter] = useState(initialUrlState.category);
@@ -334,10 +117,20 @@ const ProjectGallery = () => {
       }
     };
 
+    const handleOnline = () => {
+      syncPendingProjectViews().then((counts) => {
+        if (!cancelled) {
+          setViewCounts(counts);
+        }
+      });
+    };
+
     window.addEventListener('popstate', handlePopState);
+    window.addEventListener('online', handleOnline);
     return () => {
       cancelled = true;
       window.removeEventListener('popstate', handlePopState);
+      window.removeEventListener('online', handleOnline);
     };
   }, [trackProjectView]);
 
@@ -378,6 +171,10 @@ const ProjectGallery = () => {
     ? visibleProjects.findIndex((item) => item.slug === selectedProject.slug)
     : -1;
 
+  const handleToggleCategory = (filterTag) => {
+    setActiveFilter((prev) => (prev === filterTag && filterTag !== 'All' ? 'All' : filterTag));
+  };
+
   const handleToggleTech = (techName) => {
     setSearchQuery((prev) =>
       prev.trim().toLowerCase() === techName.toLowerCase() ? '' : techName
@@ -414,6 +211,14 @@ const ProjectGallery = () => {
     const nextIndex =
       (selectedIndex + direction + visibleProjects.length) % visibleProjects.length;
     handleInspectProject(visibleProjects[nextIndex]);
+  };
+
+  const handleJumpProject = (targetIndex) => {
+    if (visibleProjects.length < 2 || selectedIndex < 0) return;
+    const clampedIndex = Math.min(Math.max(targetIndex, 0), visibleProjects.length - 1);
+    if (clampedIndex !== selectedIndex) {
+      handleInspectProject(visibleProjects[clampedIndex]);
+    }
   };
 
   return (
@@ -453,7 +258,7 @@ const ProjectGallery = () => {
                 type="button"
                 className={`pc-filter-btn mono ${isActive ? 'pc-filter-btn--active' : ''}`}
                 aria-pressed={isActive}
-                onClick={() => setActiveFilter(filterName)}
+                onClick={() => handleToggleCategory(filterName)}
               >
                 <span>{filterName}</span>
                 <span className="pc-filter-count">{String(count).padStart(2, '0')}</span>
@@ -536,12 +341,14 @@ const ProjectGallery = () => {
         <div className="pc-list">
           <AnimatePresence mode="popLayout">
             {visibleProjects.map((project, i) => (
-              <ProjectCase
+              <ProjectCard
                 key={project.id}
                 project={project}
                 index={i}
                 viewCount={viewCounts[project.slug]}
+                activeFilter={activeFilter}
                 activeQuery={searchQuery}
+                onToggleCategory={handleToggleCategory}
                 onToggleTech={handleToggleTech}
                 onInspect={handleInspectProject}
               />
@@ -572,6 +379,8 @@ const ProjectGallery = () => {
             onSelectCategory={handleSelectCategoryFromModal}
             onPrev={() => handleStepProject(-1)}
             onNext={() => handleStepProject(1)}
+            onFirst={() => handleJumpProject(0)}
+            onLast={() => handleJumpProject(visibleProjects.length - 1)}
             onClose={handleCloseProject}
           />
         )}

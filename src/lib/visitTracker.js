@@ -9,6 +9,8 @@ import {
 const SESSION_KEY = 'portfolio_visit_recorded';
 const SESSION_DB_KEY = 'portfolio_db_visit_recorded';
 const SESSION_PROJECTS_KEY = 'portfolio_viewed_projects';
+const SESSION_DB_PROJECTS_KEY = 'portfolio_db_viewed_projects';
+const SESSION_PENDING_DB_PROJECTS_KEY = 'portfolio_pending_db_projects';
 const LOCAL_STORAGE_KEY = 'portfolio_local_visit_count';
 const LOCAL_DAILY_KEY = 'portfolio_daily_visit_count';
 const LOCAL_DAILY_HISTORY_KEY = 'portfolio_daily_history';
@@ -18,7 +20,14 @@ const LOCAL_PROJECT_VIEWS_KEY = 'portfolio_project_views';
 const ROLLING_WINDOW_DAYS = 7;
 
 let inFlightVisitPromise = null;
+let inFlightPendingSyncPromise = null;
 const inFlightProjectViewPromises = new Map();
+
+function nowMs() {
+  return typeof performance !== 'undefined' && typeof performance.now === 'function'
+    ? performance.now()
+    : Date.now();
+}
 
 function createDbError(message, details = {}) {
   const err = new Error(message);
@@ -81,16 +90,26 @@ function readJsonStorage(storage, key, fallbackValue) {
   }
 }
 
-function getSessionViewedProjects() {
-  const parsed = readJsonStorage(getStorage('sessionStorage'), SESSION_PROJECTS_KEY, []);
+function readSessionStringArray(key) {
+  const parsed = readJsonStorage(getStorage('sessionStorage'), key, []);
   return Array.isArray(parsed) ? parsed : [];
 }
 
-function markProjectViewedInSession(projectId) {
-  const session = getStorage('sessionStorage');
-  const viewed = getSessionViewedProjects();
-  if (!viewed.includes(projectId)) {
-    writeStorage(session, SESSION_PROJECTS_KEY, JSON.stringify([...viewed, projectId]));
+function addToSessionStringArray(key, value) {
+  const list = readSessionStringArray(key);
+  if (!list.includes(value)) {
+    writeStorage(getStorage('sessionStorage'), key, JSON.stringify([...list, value]));
+  }
+}
+
+function removeFromSessionStringArray(key, value) {
+  const list = readSessionStringArray(key);
+  if (list.includes(value)) {
+    writeStorage(
+      getStorage('sessionStorage'),
+      key,
+      JSON.stringify(list.filter((item) => item !== value))
+    );
   }
 }
 
@@ -370,6 +389,7 @@ export async function recordPortfolioVisit() {
       fallback: false,
       cached: false,
       syncedAt: null,
+      latencyMs: null,
       errorReason: null,
     };
   }
@@ -383,6 +403,7 @@ export async function recordPortfolioVisit() {
     const alreadyLocalCounted = readStorage(session, SESSION_KEY) === '1';
     const alreadyDbCounted = readStorage(session, SESSION_DB_KEY) === '1';
     const config = getAnalyticsProvider();
+    const startedAt = nowMs();
 
     try {
       let result;
@@ -395,6 +416,7 @@ export async function recordPortfolioVisit() {
           ...trackLocally(alreadyLocalCounted, false),
           cached: false,
           syncedAt: null,
+          latencyMs: null,
           errorReason: null,
         };
       }
@@ -411,6 +433,7 @@ export async function recordPortfolioVisit() {
           ...result,
           cached: false,
           syncedAt: new Date().toISOString(),
+          latencyMs: Math.max(0, Math.round(nowMs() - startedAt)),
           errorReason: null,
         };
         writeCachedDbSnapshot(syncedResult);
@@ -435,6 +458,7 @@ export async function recordPortfolioVisit() {
           dailySeries: cached.dailySeries.length ? cached.dailySeries : fallbackResult.dailySeries,
           cached: true,
           syncedAt: cached.syncedAt,
+          latencyMs: null,
           errorReason,
         };
       }
@@ -443,6 +467,7 @@ export async function recordPortfolioVisit() {
         ...fallbackResult,
         cached: false,
         syncedAt: null,
+        latencyMs: null,
         errorReason,
       };
     } finally {
@@ -460,6 +485,53 @@ export async function refreshPortfolioVisit() {
   return recordPortfolioVisit();
 }
 
+async function sendProjectViewIncrement(config, projectId) {
+  let count;
+  if (config.type === 'supabase') {
+    const res = await fetchWithTimeout(`${config.url}/rest/v1/rpc/increment_project_view`, {
+      method: 'POST',
+      headers: getSupabaseHeaders(config.key),
+      body: JSON.stringify({ target_project_id: projectId }),
+    });
+    if (!res.ok) {
+      throw createDbError(`Supabase project view RPC failed with status ${res.status}`, {
+        status: res.status,
+      });
+    }
+    count = parseNonNegativeNumber(await res.json());
+  } else {
+    const separator = config.url.includes('?') ? '&' : '?';
+    const res = await fetchWithTimeout(
+      `${config.url}${separator}project=${encodeURIComponent(projectId)}`,
+      {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+      }
+    );
+    if (!res.ok) {
+      throw createDbError(`Custom project view endpoint failed with status ${res.status}`, {
+        status: res.status,
+      });
+    }
+    const data = await res.json();
+    count = parseNonNegativeNumber(data?.count ?? data?.view_count ?? data?.views);
+  }
+
+  if (count === null) {
+    throw createDbError('Invalid project view count returned', { code: 'INVALID_RESPONSE' });
+  }
+
+  addToSessionStringArray(SESSION_PROJECTS_KEY, projectId);
+  addToSessionStringArray(SESSION_DB_PROJECTS_KEY, projectId);
+  removeFromSessionStringArray(SESSION_PENDING_DB_PROJECTS_KEY, projectId);
+  writeCachedProjectViews({
+    ...readCachedProjectViews(),
+    [projectId]: count,
+  });
+
+  return count;
+}
+
 /**
  * Increment (at most once per browser session) and return the view count for a project.
  * Uses Supabase RPC or custom analytics endpoint when configured, else localStorage.
@@ -475,66 +547,33 @@ export async function recordProjectView(projectId) {
 
   const run = (async () => {
     try {
-      const alreadyViewed = getSessionViewedProjects().includes(projectId);
       const config = getAnalyticsProvider();
+      const alreadyLocalViewed = readSessionStringArray(SESSION_PROJECTS_KEY).includes(projectId);
+      const alreadyDbViewed = readSessionStringArray(SESSION_DB_PROJECTS_KEY).includes(projectId);
 
-      if (alreadyViewed) {
+      if (config.type === 'local') {
+        addToSessionStringArray(SESSION_PROJECTS_KEY, projectId);
+        return recordProjectViewLocally(projectId, false, !alreadyLocalViewed);
+      }
+
+      if (alreadyDbViewed) {
         const counts = await fetchProjectViewCounts();
         return {
           count: counts[projectId] ?? null,
-          source: config.type === 'local' ? 'local' : 'database',
+          source: 'database',
           provider: config.type,
           fallback: false,
           deduplicated: true,
         };
       }
 
-      if (config.type === 'local') {
-        markProjectViewedInSession(projectId);
-        return recordProjectViewLocally(projectId, false, true);
-      }
-
       try {
-        let count;
-        if (config.type === 'supabase') {
-          const res = await fetchWithTimeout(`${config.url}/rest/v1/rpc/increment_project_view`, {
-            method: 'POST',
-            headers: getSupabaseHeaders(config.key),
-            body: JSON.stringify({ target_project_id: projectId }),
-          });
-          if (!res.ok) {
-            throw new Error(`Supabase project view RPC failed with status ${res.status}`);
-          }
-          count = parseNonNegativeNumber(await res.json());
-        } else {
-          const separator = config.url.includes('?') ? '&' : '?';
-          const res = await fetchWithTimeout(
-            `${config.url}${separator}project=${encodeURIComponent(projectId)}`,
-            {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
-            }
-          );
-          if (!res.ok) {
-            throw new Error(`Custom project view endpoint failed with status ${res.status}`);
-          }
-          const data = await res.json();
-          count = parseNonNegativeNumber(data?.count ?? data?.view_count ?? data?.views);
-        }
-
-        if (count === null) {
-          throw new Error('Invalid project view count returned');
-        }
-
-        markProjectViewedInSession(projectId);
-        writeCachedProjectViews({
-          ...readCachedProjectViews(),
-          [projectId]: count,
-        });
+        const count = await sendProjectViewIncrement(config, projectId);
         return { count, source: 'database', provider: config.type, fallback: false };
       } catch {
-        markProjectViewedInSession(projectId);
-        const localResult = recordProjectViewLocally(projectId, true, true);
+        addToSessionStringArray(SESSION_PROJECTS_KEY, projectId);
+        addToSessionStringArray(SESSION_PENDING_DB_PROJECTS_KEY, projectId);
+        const localResult = recordProjectViewLocally(projectId, true, !alreadyLocalViewed);
         const cached = readCachedProjectViews();
         return {
           ...localResult,
@@ -548,6 +587,48 @@ export async function recordProjectView(projectId) {
 
   inFlightProjectViewPromises.set(projectId, run);
   return run;
+}
+
+/**
+ * Flush any project views recorded during an offline or transient-error fallback
+ * once database connectivity is restored, then return refreshed project view counts.
+ */
+export async function syncPendingProjectViews() {
+  if (!isVisitTrackingEnabled()) return {};
+  const config = getAnalyticsProvider();
+  if (config.type === 'local') {
+    return readLocalProjectViews();
+  }
+
+  if (inFlightPendingSyncPromise) {
+    return inFlightPendingSyncPromise;
+  }
+
+  inFlightPendingSyncPromise = (async () => {
+    try {
+      const pending = readSessionStringArray(SESSION_PENDING_DB_PROJECTS_KEY);
+      const synced = readSessionStringArray(SESSION_DB_PROJECTS_KEY);
+
+      for (const projectId of pending) {
+        if (synced.includes(projectId)) {
+          removeFromSessionStringArray(SESSION_PENDING_DB_PROJECTS_KEY, projectId);
+          continue;
+        }
+        try {
+          await sendProjectViewIncrement(config, projectId);
+        } catch {
+          // Keep remaining pending views queued for the next sync attempt.
+          break;
+        }
+      }
+
+      return await fetchProjectViewCounts();
+    } finally {
+      inFlightPendingSyncPromise = null;
+    }
+  })();
+
+  return inFlightPendingSyncPromise;
 }
 
 /**

@@ -1,7 +1,11 @@
 import React, { useEffect, useState } from 'react';
 import { FiBarChart2, FiChevronDown, FiChevronUp, FiEye, FiRefreshCw } from 'react-icons/fi';
 import { getDatabaseCapabilities } from '../lib/dbConfig';
-import { recordPortfolioVisit, refreshPortfolioVisit } from '../lib/visitTracker';
+import {
+  recordPortfolioVisit,
+  refreshPortfolioVisit,
+  syncPendingProjectViews,
+} from '../lib/visitTracker';
 
 function formatSyncTime(isoString) {
   if (!isoString) return null;
@@ -32,6 +36,7 @@ const VisitCounter = () => {
     fallback: false,
     cached: false,
     syncedAt: null,
+    latencyMs: null,
     errorReason: null,
   });
 
@@ -52,15 +57,20 @@ const VisitCounter = () => {
 
   useEffect(() => {
     if (!state.fallback) return undefined;
+    let cancelled = false;
 
     const handleOnline = () => {
-      refreshPortfolioVisit().then((result) => {
+      Promise.all([refreshPortfolioVisit(), syncPendingProjectViews()]).then(([result]) => {
+        if (cancelled) return;
         setState({ loading: false, ...result });
       });
     };
 
     window.addEventListener('online', handleOnline);
-    return () => window.removeEventListener('online', handleOnline);
+    return () => {
+      cancelled = true;
+      window.removeEventListener('online', handleOnline);
+    };
   }, [state.fallback]);
 
   useEffect(() => {
@@ -80,7 +90,7 @@ const VisitCounter = () => {
     if (refreshing) return;
     setRefreshing(true);
     try {
-      const result = await refreshPortfolioVisit();
+      const [result] = await Promise.all([refreshPortfolioVisit(), syncPendingProjectViews()]);
       setState({ loading: false, ...result });
     } finally {
       setRefreshing(false);
@@ -248,7 +258,7 @@ const VisitCounter = () => {
           <div style={styles.panelFooter}>
             <span>
               {isLiveDb && syncTime
-                ? `SYNCED ${syncTime}`
+                ? `SYNCED ${syncTime}${typeof state.latencyMs === 'number' ? ` · ${state.latencyMs}ms` : ''}`
                 : state.cached && syncTime
                   ? `CACHED ${syncTime}`
                   : 'SESSION STORAGE'}

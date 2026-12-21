@@ -1,5 +1,19 @@
 const DEFAULT_TIMEOUT_MS = 5000;
 
+function readEnvValue(envKey) {
+  const raw = import.meta.env[envKey];
+  if (typeof raw !== 'string') return '';
+  const trimmed = raw.trim();
+  if (
+    trimmed.length >= 2 &&
+    ((trimmed.startsWith('"') && trimmed.endsWith('"')) ||
+      (trimmed.startsWith("'") && trimmed.endsWith("'")))
+  ) {
+    return trimmed.slice(1, -1).trim();
+  }
+  return trimmed;
+}
+
 function isValidHttpUrl(value) {
   if (!value) return false;
   try {
@@ -10,14 +24,18 @@ function isValidHttpUrl(value) {
   }
 }
 
+function isValidRelativeApiPath(value) {
+  return typeof value === 'string' && value.startsWith('/') && !value.startsWith('//');
+}
+
 /**
  * Read and validate Supabase configuration from Vite environment variables.
  * Returns null if credentials are missing or still set to placeholder values.
  */
 export function getSupabaseConfig() {
-  const rawUrl = import.meta.env.VITE_SUPABASE_URL?.trim();
-  const url = rawUrl?.replace(/\/rest\/v1\/?$/i, '').replace(/\/+$/, '');
-  const key = import.meta.env.VITE_SUPABASE_ANON_KEY?.trim();
+  const rawUrl = readEnvValue('VITE_SUPABASE_URL');
+  const url = rawUrl.replace(/\/rest\/v1\/?$/i, '').replace(/\/+$/, '');
+  const key = readEnvValue('VITE_SUPABASE_ANON_KEY');
 
   const isConfigured =
     Boolean(url && key) &&
@@ -32,22 +50,26 @@ export function getSupabaseConfig() {
 
 /**
  * Read and validate an optional custom REST endpoint from Vite env vars.
+ * Supports full http(s) URLs as well as same-origin relative API paths (e.g. /api/visits).
  */
 export function getCustomEndpointConfig(envKey) {
-  const raw = import.meta.env[envKey]?.trim().replace(/\/+$/, '');
-  if (!raw || !isValidHttpUrl(raw) || raw.includes('your-api.example.com')) {
+  const raw = readEnvValue(envKey).replace(/\/+$/, '');
+  if (!raw || raw.includes('your-api.example.com')) {
+    return null;
+  }
+  if (!isValidHttpUrl(raw) && !isValidRelativeApiPath(raw)) {
     return null;
   }
   return raw;
 }
 
 export function isVisitTrackingEnabled() {
-  const flag = import.meta.env.VITE_ENABLE_VISIT_TRACKING?.trim().toLowerCase();
+  const flag = readEnvValue('VITE_ENABLE_VISIT_TRACKING').toLowerCase();
   return flag !== 'false' && flag !== '0';
 }
 
 export function getDbTimeoutMs() {
-  const raw = Number.parseInt(import.meta.env.VITE_DB_TIMEOUT_MS || '', 10);
+  const raw = Number.parseInt(readEnvValue('VITE_DB_TIMEOUT_MS'), 10);
   if (Number.isFinite(raw) && raw >= 500 && raw <= 30000) {
     return raw;
   }

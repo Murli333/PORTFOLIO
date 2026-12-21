@@ -2,6 +2,7 @@ import React, { useEffect, useRef, useState } from 'react';
 import { motion } from 'framer-motion';
 import { FaGithub } from 'react-icons/fa';
 import { FiArrowUpRight, FiCheck, FiChevronLeft, FiChevronRight, FiEye, FiLink, FiX } from 'react-icons/fi';
+import { buildProjectShareUrl, copyTextToClipboard } from '../data/projects';
 
 const FOCUSABLE_SELECTOR =
   'a[href], button:not([disabled]), textarea:not([disabled]), input:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])';
@@ -24,14 +25,16 @@ const ProjectModal = ({
   onSelectCategory,
   onPrev,
   onNext,
+  onFirst,
+  onLast,
   onClose,
 }) => {
   const dialogRef = useRef(null);
   const closeBtnRef = useRef(null);
   const copyTimerRef = useRef(null);
   const [copied, setCopied] = useState(false);
-  const handlersRef = useRef({ onPrev, onNext, onClose, canNavigate });
-  handlersRef.current = { onPrev, onNext, onClose, canNavigate };
+  const handlersRef = useRef({ onPrev, onNext, onFirst, onLast, onClose, canNavigate });
+  handlersRef.current = { onPrev, onNext, onFirst, onLast, onClose, canNavigate };
 
   useEffect(() => {
     setCopied(false);
@@ -56,8 +59,14 @@ const ProjectModal = ({
     closeBtnRef.current?.focus();
 
     const handleKeyDown = (e) => {
-      const { onPrev: prevFn, onNext: nextFn, onClose: closeFn, canNavigate: nav } =
-        handlersRef.current;
+      const {
+        onPrev: prevFn,
+        onNext: nextFn,
+        onFirst: firstFn,
+        onLast: lastFn,
+        onClose: closeFn,
+        canNavigate: nav,
+      } = handlersRef.current;
 
       if (e.key === 'Escape') {
         closeFn?.();
@@ -73,6 +82,16 @@ const ProjectModal = ({
         if (e.key === 'ArrowRight') {
           e.preventDefault();
           nextFn?.();
+          return;
+        }
+        if (e.key === 'Home') {
+          e.preventDefault();
+          firstFn?.();
+          return;
+        }
+        if (e.key === 'End') {
+          e.preventDefault();
+          lastFn?.();
           return;
         }
       }
@@ -111,26 +130,13 @@ const ProjectModal = ({
   const normalizedQuery = activeQuery.trim().toLowerCase();
 
   const handleCopyLink = async () => {
-    const shareUrl = `${window.location.origin}${window.location.pathname}?project=${encodeURIComponent(project.slug)}#work`;
-    try {
-      if (navigator.clipboard?.writeText) {
-        await navigator.clipboard.writeText(shareUrl);
-      } else {
-        const input = document.createElement('input');
-        input.value = shareUrl;
-        document.body.appendChild(input);
-        input.select();
-        document.execCommand('copy');
-        document.body.removeChild(input);
-      }
-      setCopied(true);
-      if (copyTimerRef.current) {
-        window.clearTimeout(copyTimerRef.current);
-      }
-      copyTimerRef.current = window.setTimeout(() => setCopied(false), 1800);
-    } catch {
-      // Ignore clipboard failures in restricted environments.
+    const ok = await copyTextToClipboard(buildProjectShareUrl(project.slug));
+    if (!ok) return;
+    setCopied(true);
+    if (copyTimerRef.current) {
+      window.clearTimeout(copyTimerRef.current);
     }
+    copyTimerRef.current = window.setTimeout(() => setCopied(false), 1800);
   };
 
   return (

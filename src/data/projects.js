@@ -159,3 +159,29 @@ export function getProjectBySlug(slug) {
   const normalized = slug.trim().toLowerCase();
   return PROJECTS.find((project) => project.slug === normalized) ?? null;
 }
+
+export function buildProjectShareUrl(slug) {
+  if (typeof window === 'undefined') {
+    return `?project=${encodeURIComponent(slug)}#work`;
+  }
+  return `${window.location.origin}${window.location.pathname}?project=${encodeURIComponent(slug)}#work`;
+}
+
+export async function copyTextToClipboard(text) {
+  if (typeof window === 'undefined' || !text) return false;
+  try {
+    if (navigator.clipboard?.writeText) {
+      await navigator.clipboard.writeText(text);
+      return true;
+    }
+    const input = document.createElement('input');
+    input.value = text;
+    document.body.appendChild(input);
+    input.select();
+    const ok = document.execCommand('copy');
+    document.body.removeChild(input);
+    return ok;
+  } catch {
+    return false;
+  }
+}
