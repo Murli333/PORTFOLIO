@@ -17,6 +17,7 @@ function getFocusableElements(container) {
 const ProjectModal = ({
   project,
   viewCount,
+  activeFilter = 'All',
   activeQuery = '',
   currentIndex = null,
   totalCount = 0,
@@ -254,10 +255,19 @@ const ProjectModal = ({
                 {onSelectCategory && project.filterTag ? (
                   <button
                     type="button"
-                    className="pc-category-btn mono"
+                    className={`pc-category-btn mono ${activeFilter === project.filterTag ? 'pc-category-btn--active' : ''}`}
+                    aria-pressed={activeFilter === project.filterTag}
                     onClick={() => onSelectCategory(project.filterTag)}
-                    title={`Filter projects by ${project.filterTag}`}
-                    aria-label={`Filter projects by ${project.filterTag}`}
+                    title={
+                      activeFilter === project.filterTag
+                        ? `Show all projects (clear ${project.filterTag} filter)`
+                        : `Filter projects by ${project.filterTag}`
+                    }
+                    aria-label={
+                      activeFilter === project.filterTag
+                        ? `Clear ${project.filterTag} filter`
+                        : `Filter projects by ${project.filterTag}`
+                    }
                   >
                     {project.category}
                   </button>

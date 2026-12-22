@@ -14,6 +14,7 @@ import {
 import {
   fetchProjectViewCounts,
   recordProjectView,
+  subscribeProjectViews,
   syncPendingProjectViews,
 } from '../lib/visitTracker';
 import ProjectCard from './ProjectCard';
@@ -70,7 +71,7 @@ function writeGalleryStateToUrl({ category, query, sort, projectSlug }) {
 }
 
 const ProjectGallery = () => {
-  const initialUrlState = readGalleryStateFromUrl();
+  const [initialUrlState] = useState(readGalleryStateFromUrl);
   const [activeFilter, setActiveFilter] = useState(initialUrlState.category);
   const [searchQuery, setSearchQuery] = useState(initialUrlState.query);
   const [sortBy, setSortBy] = useState(initialUrlState.sort);
@@ -98,6 +99,11 @@ const ProjectGallery = () => {
       if (!cancelled) {
         setViewCounts(counts);
       }
+    });
+
+    const unsubscribeViews = subscribeProjectViews(({ counts, replace }) => {
+      if (cancelled || !counts) return;
+      setViewCounts((prev) => (replace ? counts : { ...prev, ...counts }));
     });
 
     const initialProject = getProjectBySlug(initialSlugRef.current);
@@ -129,6 +135,7 @@ const ProjectGallery = () => {
     window.addEventListener('online', handleOnline);
     return () => {
       cancelled = true;
+      unsubscribeViews();
       window.removeEventListener('popstate', handlePopState);
       window.removeEventListener('online', handleOnline);
     };
@@ -202,7 +209,7 @@ const ProjectGallery = () => {
   };
 
   const handleSelectCategoryFromModal = (filterTag) => {
-    setActiveFilter(filterTag);
+    handleToggleCategory(filterTag);
     handleCloseProject();
   };
 
@@ -332,6 +339,47 @@ const ProjectGallery = () => {
           )}
         </div>
 
+        {hasActiveFilters && (
+          <div className="pc-active-filters" role="group" aria-label="Active project filters">
+            {activeFilter !== 'All' && (
+              <button
+                type="button"
+                className="pc-active-chip mono"
+                onClick={() => setActiveFilter('All')}
+                aria-label={`Remove category filter ${activeFilter}`}
+              >
+                <span className="pc-active-chip-label">category:</span>
+                <span>{activeFilter}</span>
+                <FiX size={11} aria-hidden="true" />
+              </button>
+            )}
+            {searchQuery.trim().length > 0 && (
+              <button
+                type="button"
+                className="pc-active-chip mono"
+                onClick={() => setSearchQuery('')}
+                aria-label={`Remove search filter ${searchQuery.trim()}`}
+              >
+                <span className="pc-active-chip-label">query:</span>
+                <span>&ldquo;{searchQuery.trim()}&rdquo;</span>
+                <FiX size={11} aria-hidden="true" />
+              </button>
+            )}
+            {sortBy !== 'featured' && (
+              <button
+                type="button"
+                className="pc-active-chip mono"
+                onClick={() => setSortBy('featured')}
+                aria-label="Reset sort order to featured"
+              >
+                <span className="pc-active-chip-label">sort:</span>
+                <span>most viewed</span>
+                <FiX size={11} aria-hidden="true" />
+              </button>
+            )}
+          </div>
+        )}
+
         <p className="pc-sr-only" aria-live="polite">
           Showing {visibleProjects.length} of {PROJECTS.length} projects.
         </p>
@@ -371,6 +419,7 @@ const ProjectGallery = () => {
           <ProjectModal
             project={selectedProject}
             viewCount={viewCounts[selectedProject.slug]}
+            activeFilter={activeFilter}
             activeQuery={searchQuery}
             currentIndex={selectedIndex >= 0 ? selectedIndex + 1 : null}
             totalCount={visibleProjects.length}

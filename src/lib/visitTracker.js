@@ -22,6 +22,7 @@ const ROLLING_WINDOW_DAYS = 7;
 let inFlightVisitPromise = null;
 let inFlightPendingSyncPromise = null;
 const inFlightProjectViewPromises = new Map();
+const projectViewListeners = new Set();
 
 function nowMs() {
   return typeof performance !== 'undefined' && typeof performance.now === 'function'
@@ -569,15 +570,26 @@ export async function recordProjectView(projectId) {
 
       try {
         const count = await sendProjectViewIncrement(config, projectId);
+        notifyProjectViewListeners(
+          { [projectId]: count },
+          getPendingProjectViewCount(),
+          false
+        );
         return { count, source: 'database', provider: config.type, fallback: false };
       } catch {
         addToSessionStringArray(SESSION_PROJECTS_KEY, projectId);
         addToSessionStringArray(SESSION_PENDING_DB_PROJECTS_KEY, projectId);
         const localResult = recordProjectViewLocally(projectId, true, !alreadyLocalViewed);
         const cached = readCachedProjectViews();
+        const resolvedCount = Math.max(cached[projectId] ?? 0, localResult.count);
+        notifyProjectViewListeners(
+          { [projectId]: resolvedCount },
+          getPendingProjectViewCount(),
+          false
+        );
         return {
           ...localResult,
-          count: Math.max(cached[projectId] ?? 0, localResult.count),
+          count: resolvedCount,
         };
       }
     } finally {
@@ -589,6 +601,38 @@ export async function recordProjectView(projectId) {
   return run;
 }
 
+function notifyProjectViewListeners(
+  counts,
+  pendingCount = getPendingProjectViewCount(),
+  replace = true
+) {
+  projectViewListeners.forEach((listener) => {
+    try {
+      listener({ counts, pendingCount, replace });
+    } catch {
+      // Keep remaining listeners isolated from callback errors.
+    }
+  });
+}
+
+/**
+ * Return the number of project case-study views queued for database sync in this session.
+ */
+export function getPendingProjectViewCount() {
+  return readSessionStringArray(SESSION_PENDING_DB_PROJECTS_KEY).length;
+}
+
+/**
+ * Subscribe to project-view count updates triggered by DB syncs or reconnect flushes.
+ */
+export function subscribeProjectViews(listener) {
+  if (typeof listener !== 'function') return () => {};
+  projectViewListeners.add(listener);
+  return () => {
+    projectViewListeners.delete(listener);
+  };
+}
+
 /**
  * Flush any project views recorded during an offline or transient-error fallback
  * once database connectivity is restored, then return refreshed project view counts.
@@ -597,7 +641,9 @@ export async function syncPendingProjectViews() {
   if (!isVisitTrackingEnabled()) return {};
   const config = getAnalyticsProvider();
   if (config.type === 'local') {
-    return readLocalProjectViews();
+    const localViews = readLocalProjectViews();
+    notifyProjectViewListeners(localViews, 0, true);
+    return localViews;
   }
 
   if (inFlightPendingSyncPromise) {
@@ -622,7 +668,9 @@ export async function syncPendingProjectViews() {
         }
       }
 
-      return await fetchProjectViewCounts();
+      const counts = await fetchProjectViewCounts();
+      notifyProjectViewListeners(counts, getPendingProjectViewCount(), true);
+      return counts;
     } finally {
       inFlightPendingSyncPromise = null;
     }
@@ -652,9 +700,15 @@ export async function fetchProjectViewCounts() {
         throw new Error(`Supabase project views query failed with status ${res.status}`);
       }
       const rows = await res.json();
+      if (!Array.isArray(rows)) {
+        throw createDbError('Supabase returned an invalid project views payload', {
+          code: 'INVALID_RESPONSE',
+        });
+      }
       const map = rows.reduce((acc, row) => {
-        if (row?.project_id) {
-          acc[row.project_id] = Number(row.view_count) || 0;
+        const count = parseNonNegativeNumber(row?.view_count);
+        if (typeof row?.project_id === 'string' && row.project_id && count !== null) {
+          acc[row.project_id] = count;
         }
         return acc;
       }, {});

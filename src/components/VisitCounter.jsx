@@ -2,8 +2,10 @@ import React, { useEffect, useState } from 'react';
 import { FiBarChart2, FiChevronDown, FiChevronUp, FiEye, FiRefreshCw } from 'react-icons/fi';
 import { getDatabaseCapabilities } from '../lib/dbConfig';
 import {
+  getPendingProjectViewCount,
   recordPortfolioVisit,
   refreshPortfolioVisit,
+  subscribeProjectViews,
   syncPendingProjectViews,
 } from '../lib/visitTracker';
 
@@ -25,6 +27,7 @@ const FALLBACK_REASON_LABELS = {
 const VisitCounter = () => {
   const [expanded, setExpanded] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
+  const [pendingViews, setPendingViews] = useState(() => getPendingProjectViewCount());
   const [state, setState] = useState({
     loading: true,
     count: null,
@@ -45,24 +48,33 @@ const VisitCounter = () => {
   useEffect(() => {
     let cancelled = false;
 
+    const unsubscribeViews = subscribeProjectViews(({ pendingCount }) => {
+      if (!cancelled && typeof pendingCount === 'number') {
+        setPendingViews(pendingCount);
+      }
+    });
+
     recordPortfolioVisit().then((result) => {
       if (cancelled) return;
       setState({ loading: false, ...result });
+      setPendingViews(getPendingProjectViewCount());
     });
 
     return () => {
       cancelled = true;
+      unsubscribeViews();
     };
   }, []);
 
   useEffect(() => {
-    if (!state.fallback) return undefined;
+    if (!state.fallback && pendingViews === 0) return undefined;
     let cancelled = false;
 
     const handleOnline = () => {
       Promise.all([refreshPortfolioVisit(), syncPendingProjectViews()]).then(([result]) => {
         if (cancelled) return;
         setState({ loading: false, ...result });
+        setPendingViews(getPendingProjectViewCount());
       });
     };
 
@@ -71,7 +83,7 @@ const VisitCounter = () => {
       cancelled = true;
       window.removeEventListener('online', handleOnline);
     };
-  }, [state.fallback]);
+  }, [state.fallback, pendingViews]);
 
   useEffect(() => {
     if (!expanded) return undefined;
@@ -92,6 +104,7 @@ const VisitCounter = () => {
     try {
       const [result] = await Promise.all([refreshPortfolioVisit(), syncPendingProjectViews()]);
       setState({ loading: false, ...result });
+      setPendingViews(getPendingProjectViewCount());
     } finally {
       setRefreshing(false);
     }
@@ -137,6 +150,7 @@ const VisitCounter = () => {
   const ariaParts = [`Portfolio visits: ${state.count ?? 'loading'}`];
   if (hasToday) ariaParts.push(`today: ${state.todayCount}`);
   if (hasWeek) ariaParts.push(`last 7 days: ${state.weekCount}`);
+  if (pendingViews > 0) ariaParts.push(`${pendingViews} pending project views`);
 
   return (
     <div style={styles.wrapper}>
@@ -177,6 +191,11 @@ const VisitCounter = () => {
         {hasWeek && (
           <span style={styles.subStat}>
             7D {state.weekCount.toLocaleString('en-US')}
+          </span>
+        )}
+        {pendingViews > 0 && (
+          <span style={styles.pendingBadge} title={`${pendingViews} project view(s) queued for DB sync`}>
+            {pendingViews} PENDING
           </span>
         )}
         <span style={styles.mode}>{badgeLabel}</span>
@@ -318,6 +337,14 @@ const styles = {
     borderRadius: '4px',
     border: '1px solid var(--glass-border-hover)',
     color: 'var(--accent-light)',
+  },
+  pendingBadge: {
+    fontSize: '0.65rem',
+    padding: '2px 6px',
+    borderRadius: '4px',
+    border: '1px solid rgba(245, 185, 66, 0.45)',
+    background: 'rgba(245, 185, 66, 0.12)',
+    color: '#f5b942',
   },
   toggleBtn: {
     display: 'inline-flex',
