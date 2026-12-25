@@ -4,26 +4,99 @@ export const PROJECTS = [
     slug: 'pathforge',
     codename: 'PATHFORGE',
     year: '2025',
-    title: 'PathForge',
-    subtitle: 'Career Resilience System',
-    category: 'LLM & Semantic Search',
+    title: 'PathForge AI',
+    subtitle: 'AI Career Assistant',
+    category: 'AI Career Assistant · LLM & Search',
     filterTag: 'LLM & Search',
-    role: 'Solo Architect · NLP & Backend',
+    role: 'Solo Architect · AI, FastAPI & React',
     status: { label: 'Shipped', tone: 'done' },
-    outcome: 'Sub-second semantic resume matching across 6,520 listings with structured skill-gap roadmaps.',
-    desc: 'Semantic job-matching engine that matches resumes against 6,520 tech listings using Sentence-Transformers & FAISS, with a spaCy skill extractor (251 skills, 21 categories), skill-gap roadmaps, Google Gemini AI-exposure resilience scores, and FastAPI endpoints.',
+    outcome:
+      'Deterministic scoring rules compute skill gaps, readiness, role fit, and career resilience while grounded Gemini explanations keep every figure verifiable.',
+    motivation:
+      "Job seekers moving into tech get scores they can't interpret, chatbots that invent facts, and auto-apply bots that put their accounts at risk.",
+    novelty:
+      'PathForge AI answers "what should I learn next, and will it last?" using 5,638 real job postings. It weighs skills by how the resume proves them, scores career resilience against AI\'s effect on each task, and explains everything in plain language with an AI that isn\'t allowed to invent figures. Its Job Hunter agent applies with explicit consent, checks each employer\'s password for breaches without the password leaving the device, never applies twice and never claims a submission it didn\'t make. After you apply, it takes you straight back into your learning plan.',
+    desc: 'An AI career assistant that reads your resume, shows where you stand, tells you the one skill to learn next, matches you to roles that fit, and helps you apply for live jobs safely.',
+    overview:
+      "PathForge AI helps people moving into tech careers make better decisions. It's built on 6,520 real tech job postings (5,638 left after removing duplicates), covering 113 roles and 241 skills. Fixed, repeatable scoring rules calculate skill gaps, readiness, role fit and career resilience. Language models are used only to explain those results, and a grounding check stops them inventing figures. Results are shown in plain language, not raw scores.",
+    features: [
+      {
+        label: 'Resume analysis',
+        detail:
+          'Pulls skills from a PDF or Word resume and separates skills your projects prove from skills you only list.',
+      },
+      {
+        label: 'Learning plan',
+        detail:
+          'An AI agent puts missing skills in order of importance and gives you a readiness stage.',
+      },
+      {
+        label: 'Role matching',
+        detail:
+          "Compares your skills with each role's requirements and also measures how close they are in meaning, using sentence-transformers and FAISS.",
+      },
+      {
+        label: 'Career assistant',
+        detail:
+          'A Gemini assistant that looks up your own plan and the job data before it answers.',
+      },
+      {
+        label: 'Job Hunter agent',
+        bullets: [
+          'Finds live openings and ranks them against your skills',
+          'Asks your permission before each step',
+          'Checks your password for an employer against known data breaches without the password leaving your device',
+          'Never stores a password or submits anything without your explicit yes',
+        ],
+      },
+      {
+        label: 'Progress tracking',
+        detail:
+          'A profile page with skills learned, days in a row, application history and your stage over time.',
+      },
+      {
+        label: 'Modern UI',
+        detail:
+          'A dark, responsive React app with 3D touch effects that can be installed on a phone.',
+      },
+    ],
     highlights: [
-      'Dense vector indexing over 6,520 tech job listings using Sentence-Transformers and FAISS.',
-      'Automated skill extraction across 251 curated skills grouped into 21 technical categories via spaCy.',
-      'Personalized skill-gap roadmaps and AI-exposure resilience scoring served through FastAPI endpoints.',
+      'Designed so the code calculates every number and the language model only explains it, because a career decision depends on trustworthy figures.',
+      'Built safety rules into the agent itself: per-tool permissions, single-use approvals tied to exactly what you confirmed, no duplicate applications, and no getting past logins.',
+      'Wrote 115 automated tests and an engineering guide that explains every formula with worked examples.',
     ],
     metrics: [
-      { value: 6520, label: 'job listings indexed' },
-      { value: 251, label: 'skills extracted' },
-      { value: 21, label: 'skill categories' },
+      { value: 5638, label: 'deduped postings (6,520 raw)' },
+      { value: 113, label: 'roles covered' },
+      { value: 241, label: 'skills tracked' },
+      { value: 115, label: 'automated tests' },
     ],
-    pipeline: ['resume.pdf', 'spaCy', 'Sentence-Transformers', 'FAISS', 'Gemini', 'FastAPI'],
-    tech: ['Python', 'Sentence-Transformers', 'FAISS', 'spaCy', 'Google Gemini', 'FastAPI', 'Pandas'],
+    pipeline: [
+      'PDF / DOCX',
+      'PyMuPDF',
+      'Scoring Rules',
+      'sentence-transformers',
+      'FAISS',
+      'Gemini',
+      'Job Hunter',
+      'FastAPI',
+    ],
+    tech: [
+      'Python',
+      'FastAPI',
+      'Pydantic',
+      'pandas',
+      'sentence-transformers',
+      'FAISS',
+      'PyMuPDF',
+      'Google Gemini',
+      'SQLite',
+      'React 19',
+      'TypeScript',
+      'Vite',
+      'Tailwind CSS',
+      'Jupyter',
+    ],
     github: 'https://github.com/Murli333',
     link: null,
     image: '/proj1.jpg',
@@ -111,6 +184,11 @@ export function filterProjects(activeFilter, query = '') {
   }
 
   return byCategory.filter((project) => {
+    const featureFields = (project.features ?? []).flatMap((item) => [
+      item.label,
+      item.detail,
+      ...(item.bullets ?? []),
+    ]);
     const searchableFields = [
       project.title,
       project.subtitle,
@@ -119,7 +197,11 @@ export function filterProjects(activeFilter, query = '') {
       project.role,
       project.year,
       project.desc,
+      project.overview,
       project.outcome,
+      project.motivation,
+      project.novelty,
+      ...featureFields,
       ...(project.highlights ?? []),
       ...project.tech,
       ...project.pipeline,

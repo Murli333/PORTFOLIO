@@ -148,6 +148,17 @@
 .pc-modal-title { font-size: clamp(1.75rem, 3vw, 2.35rem); letter-spacing: -.04em; margin-bottom: 14px; }
 .pc-modal-outcome { margin-bottom: 20px; padding: 12px 14px; border-left: 2px solid var(--accent-light); background: rgba(94, 106, 210, .08); border-radius: 0 6px 6px 0; }
 .pc-modal-outcome p { margin-top: 6px; font-size: .9rem; color: var(--text-primary); }
+.pc-modal-rationale { margin-bottom: 22px; display: flex; flex-direction: column; gap: 10px; }
+.pc-modal-rationale-item { font-size: .89rem; line-height: 1.55; color: var(--text-secondary); }
+.pc-modal-rationale-item strong { color: var(--accent-light); font-size: .76rem; text-transform: uppercase; letter-spacing: .06em; margin-right: 4px; }
+.pc-modal-features { margin-bottom: 22px; }
+.pc-modal-feature-list { list-style: none; display: flex; flex-direction: column; gap: 10px; margin-top: 10px; }
+.pc-modal-feature-item { position: relative; padding-left: 16px; font-size: .88rem; line-height: 1.55; color: var(--text-secondary); }
+.pc-modal-feature-item::before { content: '›'; position: absolute; left: 0; color: var(--accent-light); font-family: 'JetBrains Mono', monospace; }
+.pc-modal-feature-item strong { color: var(--text-primary); font-weight: 600; }
+.pc-modal-sublist { list-style: none; display: flex; flex-direction: column; gap: 5px; margin-top: 6px; padding-left: 4px; }
+.pc-modal-sublist li { position: relative; padding-left: 14px; font-size: .84rem; color: var(--text-secondary); }
+.pc-modal-sublist li::before { content: '·'; position: absolute; left: 2px; color: var(--accent-light); font-weight: 700; }
 .pc-modal-notes { margin-bottom: 22px; }
 .pc-modal-notes ul { list-style: none; display: flex; flex-direction: column; gap: 8px; margin-top: 10px; }
 .pc-modal-notes li { position: relative; padding-left: 16px; font-size: .9rem; line-height: 1.5; color: var(--text-secondary); }

@@ -276,7 +276,7 @@ const ProjectModal = ({
               <span className="pc-subtitle">{project.subtitle}</span>
             </h3>
 
-            <p className="pc-desc">{project.desc}</p>
+            <p className="pc-desc">{project.overview || project.desc}</p>
 
             {project.outcome && (
               <div className="pc-modal-outcome">
@@ -285,9 +285,46 @@ const ProjectModal = ({
               </div>
             )}
 
+            {(project.motivation || project.novelty) && (
+              <div className="pc-modal-rationale">
+                <span className="pc-pipeline-label mono">// motivation &amp; novelty</span>
+                {project.motivation && (
+                  <p className="pc-modal-rationale-item">
+                    <strong className="mono">Motivation:</strong> {project.motivation}
+                  </p>
+                )}
+                {project.novelty && (
+                  <p className="pc-modal-rationale-item">
+                    <strong className="mono">Novelty:</strong> {project.novelty}
+                  </p>
+                )}
+              </div>
+            )}
+
+            {project.features?.length > 0 && (
+              <div className="pc-modal-features">
+                <span className="pc-pipeline-label mono">// key features</span>
+                <ul className="pc-modal-feature-list">
+                  {project.features.map((feat) => (
+                    <li key={feat.label} className="pc-modal-feature-item">
+                      <strong>{feat.label}:</strong>{' '}
+                      {feat.detail && <span>{feat.detail}</span>}
+                      {feat.bullets?.length > 0 && (
+                        <ul className="pc-modal-sublist">
+                          {feat.bullets.map((bullet) => (
+                            <li key={bullet}>{bullet}</li>
+                          ))}
+                        </ul>
+                      )}
+                    </li>
+                  ))}
+                </ul>
+              </div>
+            )}
+
             {project.highlights?.length > 0 && (
               <div className="pc-modal-notes">
-                <span className="pc-pipeline-label mono">// architecture notes</span>
+                <span className="pc-pipeline-label mono">// highlights</span>
                 <ul>
                   {project.highlights.map((item) => (
                     <li key={item}>{item}</li>
