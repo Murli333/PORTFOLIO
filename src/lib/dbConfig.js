@@ -77,12 +77,18 @@ export function getDbTimeoutMs() {
 }
 
 export function getSupabaseHeaders(key, extra = {}) {
-  return {
+  const headers = {
     apikey: key,
-    Authorization: `Bearer ${key}`,
     'Content-Type': 'application/json',
     ...extra,
   };
+
+  // Legacy anon keys are JWTs; newer sb_publishable_ keys only use the apikey header.
+  if (!key.startsWith('sb_')) {
+    headers.Authorization = `Bearer ${key}`;
+  }
+
+  return headers;
 }
 
 /**

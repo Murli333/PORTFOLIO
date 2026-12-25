@@ -1,6 +1,6 @@
 import React, { useRef, useMemo, useEffect, useState } from 'react';
 import { Canvas, useFrame, useThree } from '@react-three/fiber';
-import { OrbitControls, Icosahedron, MeshTransmissionMaterial, Float, Stars, TorusKnot } from '@react-three/drei';
+import { MeshTransmissionMaterial, Float, Stars, TorusKnot } from '@react-three/drei';
 import * as THREE from 'three';
 
 const ParticleSystem = () => {
@@ -54,7 +54,7 @@ const InteractiveHeroObject = () => {
   const meshRef = useRef();
   const { mouse, viewport } = useThree();
 
-  useFrame((state) => {
+  useFrame(() => {
     if (meshRef.current) {
       // Auto rotation
       meshRef.current.rotation.x += 0.002;

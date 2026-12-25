@@ -3,6 +3,8 @@
 -- per-project case-study analytics, and "Let's Connect" submissions.
 
 -- 1. Portfolio Visit Metrics (Total + Daily Buckets)
+grant usage on schema public to anon, authenticated;
+
 create table if not exists public.portfolio_metrics (
   id text primary key,
   visit_count bigint not null default 0,
@@ -21,6 +23,9 @@ on conflict (id) do nothing;
 
 alter table public.portfolio_metrics enable row level security;
 alter table public.portfolio_daily_visits enable row level security;
+
+grant select on public.portfolio_metrics to anon, authenticated;
+grant select on public.portfolio_daily_visits to anon, authenticated;
 
 drop policy if exists "Allow public read of portfolio metrics" on public.portfolio_metrics;
 create policy "Allow public read of portfolio metrics"
@@ -74,6 +79,8 @@ create table if not exists public.portfolio_project_views (
 
 alter table public.portfolio_project_views enable row level security;
 
+grant select on public.portfolio_project_views to anon, authenticated;
+
 drop policy if exists "Allow public read of project views" on public.portfolio_project_views;
 create policy "Allow public read of project views"
   on public.portfolio_project_views
@@ -118,6 +125,8 @@ create table if not exists public.contact_messages (
 );
 
 alter table public.contact_messages enable row level security;
+
+grant insert on public.contact_messages to anon, authenticated;
 
 drop policy if exists "Allow public contact message inserts" on public.contact_messages;
 create policy "Allow public contact message inserts"
