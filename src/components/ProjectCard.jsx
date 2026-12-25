@@ -4,32 +4,67 @@ import { FaGithub } from 'react-icons/fa';
 import { FiArrowUpRight, FiCheck, FiEye, FiLink, FiMaximize2 } from 'react-icons/fi';
 import { buildProjectShareUrl, copyTextToClipboard } from '../data/projects';
 
+const formatMetricValue = (num, decimals) =>
+  decimals ? num.toFixed(decimals) : Math.round(num).toLocaleString('en-US');
+
 const Counter = ({ value, decimals = 0, suffix = '' }) => {
   const ref = useRef(null);
-  const inView = useInView(ref, { once: true, margin: '-80px' });
-  const [display, setDisplay] = useState(0);
+  const inView = useInView(ref, { once: true, amount: 'some' });
+  const hasAnimatedRef = useRef(false);
+  const [display, setDisplay] = useState(value);
+  const targetText = `${formatMetricValue(value, decimals)}${suffix}`;
 
   useEffect(() => {
-    if (!inView) return;
-    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    if (typeof window === 'undefined') return undefined;
+
+    const prefersReducedMotion =
+      typeof window.matchMedia === 'function' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+    if (
+      prefersReducedMotion ||
+      typeof IntersectionObserver === 'undefined' ||
+      typeof window.requestAnimationFrame !== 'function' ||
+      hasAnimatedRef.current
+    ) {
       setDisplay(value);
-      return;
+      return undefined;
     }
+
+    if (!inView) return undefined;
+    hasAnimatedRef.current = true;
+
+    let active = true;
     const controls = animate(0, value, {
-      duration: 1.6,
+      duration: 1.2,
       ease: [0.16, 1, 0.3, 1],
-      onUpdate: (v) => setDisplay(v),
+      onUpdate: (v) => {
+        if (active) setDisplay(v);
+      },
+      onComplete: () => {
+        if (active) setDisplay(value);
+      },
     });
-    return () => controls.stop();
+
+    const safetyTimer = window.setTimeout(() => {
+      controls.stop();
+      if (active) setDisplay(value);
+    }, 1500);
+
+    return () => {
+      active = false;
+      controls.stop();
+      window.clearTimeout(safetyTimer);
+    };
   }, [inView, value]);
 
-  const formatted = decimals
-    ? display.toFixed(decimals)
-    : Math.round(display).toLocaleString('en-US');
-
   return (
-    <span ref={ref}>
-      {formatted}
+    <span
+      ref={ref}
+      aria-label={targetText}
+      style={{ fontVariantNumeric: 'tabular-nums' }}
+    >
+      {formatMetricValue(display, decimals)}
       {suffix}
     </span>
   );
@@ -120,7 +155,7 @@ const ProjectCard = ({
       initial={{ opacity: 0, y: 40 }}
       whileInView={{ opacity: 1, y: 0 }}
       exit={{ opacity: 0, y: -20 }}
-      viewport={{ once: true, amount: 0.15 }}
+      viewport={{ once: true, amount: 'some' }}
       transition={{ duration: 0.7, ease: [0.16, 1, 0.3, 1] }}
     >
       <div className="pc-index" aria-hidden="true">
