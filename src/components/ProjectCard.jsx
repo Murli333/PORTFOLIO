@@ -177,7 +177,7 @@ const ProjectCard = ({
         </dl>
 
         <div className="pc-pipeline" aria-label="System pipeline">
-          <span className="pc-pipeline-label mono">// pipeline</span>
+          <span className="pc-pipeline-label mono">pipeline</span>
           <ol>
             {project.pipeline.map((step, i) => (
               <li

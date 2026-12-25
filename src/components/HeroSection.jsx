@@ -41,7 +41,7 @@ const HeroSection = () => {
               transition={{ duration: 0.8, delay: 0.4 }}
               style={styles.subtitle}
             >
-              I&apos;m Murlidhar Mishra, a B.Tech Computer Science (AI) student (CGPA 8.39, Expected 2028) focused on software development, machine learning, NLP, and LLM-based applications that solve real-world problems.
+              I&apos;m Murlidhar Mishra, a B.Tech Computer Science (AI) student (CGPA 8.38, Expected 2028) focused on software development, machine learning, NLP, and LLM-based applications that solve real-world problems.
             </motion.p>
             
             <motion.div
@@ -53,7 +53,7 @@ const HeroSection = () => {
               <a href="#work" style={styles.primaryButton}>
                 Explore Work
               </a>
-              <a href="/Murlidhar_Mishra_Resume.docx" download="Murlidhar_Mishra_Resume.docx" style={styles.secondaryButton}>
+              <a href="/Murlidhar_Mishra_Resume.pdf" download="Murlidhar_Mishra_Resume.pdf" style={styles.secondaryButton}>
                 <FaFileAlt /> Resume
               </a>
               <a href="https://github.com/Murli333" target="_blank" rel="noopener noreferrer" style={styles.iconButton}>

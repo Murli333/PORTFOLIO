@@ -21,7 +21,7 @@ const skills = {
 };
 
 const stats = [
-  { label: 'LeetCode Problems Solved', value: '800+', link: 'https://leetcode.com/u/Murli_mishra111/' },
+  { label: 'LeetCode Problems Solved', value: '850+', link: 'https://leetcode.com/u/Murli_mishra111/' },
   { label: 'LeetCode Global Ranking', value: 'Top 37%', link: 'https://leetcode.com/u/Murli_mishra111/' },
   { label: 'HackerRank (Python, Problem Solving, C++)', value: '4★', link: 'https://www.hackerrank.com/profile/ai1b_111' }
 ];
@@ -135,7 +135,7 @@ const ExperienceTimeline = () => {
               <div style={styles.eduLabel} className="mono">EDUCATION</div>
               <h3 style={styles.eduTitle}>B.Tech, Computer Science (AI)</h3>
               <p style={styles.eduSchool}>Pranveer Singh Institute of Technology</p>
-              <p style={styles.eduMeta} className="mono">Expected 2028 | CGPA: 8.39</p>
+              <p style={styles.eduMeta} className="mono">Expected 2028 | CGPA: 8.38</p>
             </motion.div>
 
             <motion.div

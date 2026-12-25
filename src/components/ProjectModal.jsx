@@ -280,14 +280,14 @@ const ProjectModal = ({
 
             {project.outcome && (
               <div className="pc-modal-outcome">
-                <span className="pc-pipeline-label mono">// outcome</span>
+                <span className="pc-pipeline-label mono">outcome</span>
                 <p>{project.outcome}</p>
               </div>
             )}
 
             {(project.motivation || project.novelty) && (
               <div className="pc-modal-rationale">
-                <span className="pc-pipeline-label mono">// motivation &amp; novelty</span>
+                <span className="pc-pipeline-label mono">motivation &amp; novelty</span>
                 {project.motivation && (
                   <p className="pc-modal-rationale-item">
                     <strong className="mono">Motivation:</strong> {project.motivation}
@@ -303,7 +303,7 @@ const ProjectModal = ({
 
             {project.features?.length > 0 && (
               <div className="pc-modal-features">
-                <span className="pc-pipeline-label mono">// key features</span>
+                <span className="pc-pipeline-label mono">key features</span>
                 <ul className="pc-modal-feature-list">
                   {project.features.map((feat) => (
                     <li key={feat.label} className="pc-modal-feature-item">
@@ -324,7 +324,7 @@ const ProjectModal = ({
 
             {project.highlights?.length > 0 && (
               <div className="pc-modal-notes">
-                <span className="pc-pipeline-label mono">// highlights</span>
+                <span className="pc-pipeline-label mono">highlights</span>
                 <ul>
                   {project.highlights.map((item) => (
                     <li key={item}>{item}</li>
@@ -334,7 +334,7 @@ const ProjectModal = ({
             )}
 
             <div className="pc-pipeline" aria-label="System pipeline">
-              <span className="pc-pipeline-label mono">// pipeline</span>
+              <span className="pc-pipeline-label mono">pipeline</span>
               <ol>
                 {project.pipeline.map((step) => (
                   <li key={step} className="mono">
@@ -345,7 +345,7 @@ const ProjectModal = ({
             </div>
 
             <div className="pc-modal-stack">
-              <span className="pc-pipeline-label mono">// stack</span>
+              <span className="pc-pipeline-label mono">stack</span>
               <div className="pc-modal-tags" role="group" aria-label={`Filter projects by ${project.title} technologies`}>
                 {project.tech.map((item) => {
                   const isSelected = normalizedQuery === item.toLowerCase();

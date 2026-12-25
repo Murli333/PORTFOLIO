@@ -67,7 +67,8 @@
 .pc-metric dt { font-size: .65rem; text-transform: uppercase; letter-spacing: .08em; color: var(--text-secondary); order: 2; }
 
 .pc-pipeline { margin-bottom: 28px; }
-.pc-pipeline-label { font-size: .7rem; color: var(--text-secondary); opacity: .7; display: block; }
+.pc-pipeline-label { font-size: .7rem; color: var(--text-secondary); opacity: .75; display: inline-flex; align-items: center; gap: 7px; }
+.pc-pipeline-label::before { content: ''; width: 5px; height: 5px; border-radius: 50%; background: var(--accent-light); flex-shrink: 0; }
 .pc-pipeline ol { list-style: none; display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
 .pc-pipeline li { font-size: .72rem; padding: 5px 10px; border: 1px solid var(--glass-border-hover); border-radius: 4px; color: var(--text-primary); background: rgba(94, 106, 210, .08); position: relative; }
 .pc-pipeline li:not(:last-child)::after { content: '→'; margin-left: 10px; color: var(--accent-light); }
