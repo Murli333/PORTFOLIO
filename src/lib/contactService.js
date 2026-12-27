@@ -1,4 +1,5 @@
 import {
+  classifyDatabaseError,
   fetchWithTimeout,
   getCustomEndpointConfig,
   getSupabaseConfig,
@@ -6,6 +7,18 @@ import {
 } from './dbConfig';
 
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+
+const CONTACT_ERROR_MESSAGES = {
+  offline: 'You appear to be offline. Please reconnect and try again, or email mishramurli76@gmail.com.',
+  timeout: 'The request timed out. Please try again in a moment, or email mishramurli76@gmail.com.',
+  http_error: 'Could not save your message right now. Please try again or email mishramurli76@gmail.com.',
+};
+
+function createHttpError(message, status) {
+  const err = new Error(message);
+  err.status = status;
+  return err;
+}
 
 /**
  * Validate and persist a "Let's Connect" submission to Supabase (or custom endpoint).
@@ -39,7 +52,7 @@ export async function submitContactMessage({ name, email, message }) {
       });
 
       if (!res.ok) {
-        throw new Error(`Supabase insert failed with status ${res.status}`);
+        throw createHttpError(`Supabase insert failed with status ${res.status}`, res.status);
       }
 
       return { ok: true, mode: 'supabase' };
@@ -57,7 +70,7 @@ export async function submitContactMessage({ name, email, message }) {
       });
 
       if (!res.ok) {
-        throw new Error(`Contact endpoint failed with status ${res.status}`);
+        throw createHttpError(`Contact endpoint failed with status ${res.status}`, res.status);
       }
 
       return { ok: true, mode: 'custom' };
@@ -69,10 +82,14 @@ export async function submitContactMessage({ name, email, message }) {
       error:
         'Database not connected yet. Configure VITE_SUPABASE_URL & VITE_SUPABASE_ANON_KEY in .env.local or reach out at mishramurli76@gmail.com.',
     };
-  } catch {
+  } catch (error) {
+    const reason = classifyDatabaseError(error);
     return {
       ok: false,
-      error: 'Could not send your message right now. Please try again or email mishramurli76@gmail.com.',
+      errorReason: reason,
+      error:
+        CONTACT_ERROR_MESSAGES[reason] ??
+        'Could not send your message right now. Please try again or email mishramurli76@gmail.com.',
     };
   }
 }

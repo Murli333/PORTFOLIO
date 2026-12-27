@@ -346,13 +346,34 @@ const ProjectModal = ({
             <div className="pc-pipeline" aria-label="System pipeline">
               <span className="pc-pipeline-label mono">pipeline</span>
               <ol>
-                {project.pipeline.map((step) => (
-                  <li key={step} className="mono">
-                    {step}
-                  </li>
-                ))}
+                {project.pipeline.map((step) => {
+                  const isSelected = normalizedQuery === step.toLowerCase();
+                  return (
+                    <li
+                      key={step}
+                      className={`mono ${isSelected ? 'pc-pipeline-item--active' : ''}`}
+                    >
+                      {onSelectTech ? (
+                        <button
+                          type="button"
+                          className="pc-pipeline-btn mono"
+                          aria-pressed={isSelected}
+                          onClick={() => onSelectTech(step)}
+                          title={`Filter projects by ${step}`}
+                        >
+                          {step}
+                        </button>
+                      ) : (
+                        step
+                      )}
+                    </li>
+                  );
+                })}
               </ol>
             </div>
+            <span className="pc-sr-only" role="status" aria-live="polite">
+              {copied ? `Direct link to ${project.title} copied to clipboard.` : ''}
+            </span>
 
             <div className="pc-modal-stack">
               <span className="pc-pipeline-label mono">stack</span>

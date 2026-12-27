@@ -214,15 +214,30 @@ const ProjectCard = ({
         <div className="pc-pipeline" aria-label="System pipeline">
           <span className="pc-pipeline-label mono">pipeline</span>
           <ol>
-            {project.pipeline.map((step, i) => (
-              <li
-                key={step}
-                className="mono"
-                style={{ '--i': i, '--n': project.pipeline.length }}
-              >
-                {step}
-              </li>
-            ))}
+            {project.pipeline.map((step, i) => {
+              const isSelected = normalizedQuery === step.toLowerCase();
+              return (
+                <li
+                  key={step}
+                  className={`mono ${isSelected ? 'pc-pipeline-item--active' : ''}`}
+                  style={{ '--i': i, '--n': project.pipeline.length }}
+                >
+                  {onToggleTech ? (
+                    <button
+                      type="button"
+                      className="pc-pipeline-btn mono"
+                      aria-pressed={isSelected}
+                      onClick={() => onToggleTech(step)}
+                      title={`Filter projects by ${step}`}
+                    >
+                      {step}
+                    </button>
+                  ) : (
+                    step
+                  )}
+                </li>
+              );
+            })}
           </ol>
         </div>
 
@@ -263,6 +278,9 @@ const ProjectCard = ({
               {copied ? <FiCheck size={13} aria-hidden="true" /> : <FiLink size={13} aria-hidden="true" />}
               {copied ? 'copied' : 'link'}
             </button>
+            <span className="pc-sr-only" role="status" aria-live="polite">
+              {copied ? `Direct link to ${project.title} copied to clipboard.` : ''}
+            </span>
             {project.github && (
               <a
                 href={project.github}

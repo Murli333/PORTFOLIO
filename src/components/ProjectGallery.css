@@ -74,7 +74,10 @@
 .pc-pipeline-label { font-size: .7rem; color: var(--text-secondary); opacity: .75; display: inline-flex; align-items: center; gap: 7px; }
 .pc-pipeline-label::before { content: ''; width: 5px; height: 5px; border-radius: 50%; background: var(--accent-light); flex-shrink: 0; }
 .pc-pipeline ol { list-style: none; display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
-.pc-pipeline li { font-size: .72rem; padding: 5px 10px; border: 1px solid var(--glass-border-hover); border-radius: 4px; color: var(--text-primary); background: rgba(94, 106, 210, .08); position: relative; }
+.pc-pipeline li { font-size: .72rem; padding: 5px 10px; border: 1px solid var(--glass-border-hover); border-radius: 4px; color: var(--text-primary); background: rgba(94, 106, 210, .08); position: relative; transition: border-color .2s, background .2s; }
+.pc-pipeline li:hover { border-color: var(--accent-light); background: rgba(94, 106, 210, .14); }
+.pc-pipeline li.pc-pipeline-item--active { border-color: var(--accent-light); background: rgba(94, 106, 210, .24); }
+.pc-pipeline-btn { padding: 0; border: 0; background: transparent; color: inherit; font-size: inherit; cursor: pointer; }
 .pc-pipeline li:not(:last-child)::after { content: '→'; margin-left: 10px; color: var(--accent-light); }
 
 .pc-footer { display: flex; flex-direction: column; gap: 18px; }
@@ -93,6 +96,7 @@
 
 .pc-btn:focus-visible,
 .pc-filter-btn:focus-visible,
+.pc-pipeline-btn:focus-visible,
 .pc-stack-chip:focus-visible,
 .pc-sort-btn:focus-visible,
 .pc-search-clear:focus-visible,
@@ -203,5 +207,5 @@
 
 @media (prefers-reduced-motion: reduce) {
   .pc-dot, .pc-status--wip i { animation: none; }
-  .pc-figure-trigger, .pc-frame img, .pc-frame-badge, .pc-corner, .pc-btn, .pc-filter-btn, .pc-stack-chip, .pc-sort-btn, .pc-reset-btn, .pc-active-chip, .pc-tag--btn, .pc-category-btn, .pc-modal-nav-btn, .pc-modal-copy, .pc-modal-close { transition: none; transform: none; }
+  .pc-figure-trigger, .pc-frame img, .pc-frame-badge, .pc-corner, .pc-btn, .pc-filter-btn, .pc-pipeline li, .pc-stack-chip, .pc-sort-btn, .pc-reset-btn, .pc-active-chip, .pc-tag--btn, .pc-category-btn, .pc-modal-nav-btn, .pc-modal-copy, .pc-modal-close { transition: none; transform: none; }
 }

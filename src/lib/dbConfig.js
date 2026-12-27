@@ -41,9 +41,11 @@ export function getSupabaseConfig() {
     Boolean(url && key) &&
     isValidHttpUrl(url) &&
     !/\s/.test(key) &&
+    !key.startsWith('sb_secret_') &&
     !url.includes('your-project-ref') &&
     !key.includes('your-supabase-anon-key') &&
-    !key.includes('your_supabase_anon_key');
+    !key.includes('your_supabase_anon_key') &&
+    !key.includes('your-publishable-key');
 
   return isConfigured ? { url, key } : null;
 }
