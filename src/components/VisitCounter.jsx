@@ -250,17 +250,26 @@ const VisitCounter = () => {
               </button>
             </div>
           </div>
-          <div style={styles.chart}>
-            {state.dailySeries.map((day) => {
+          <div style={styles.chart} role="list" aria-label="Daily UTC visits for the last 7 days">
+            {state.dailySeries.map((day, index) => {
+              const isToday = index === state.dailySeries.length - 1;
               const barHeight = day.count > 0 ? Math.max(18, Math.round((day.count / maxDaily) * 100)) : 8;
+              const dayLabel = `${day.date} UTC${isToday ? ' (today)' : ''}: ${day.count.toLocaleString('en-US')} ${day.count === 1 ? 'visit' : 'visits'}`;
               return (
                 <div
                   key={day.date}
+                  role="listitem"
                   style={styles.barCol}
-                  title={`${day.date} (UTC): ${day.count.toLocaleString('en-US')} visits`}
+                  title={dayLabel}
+                  aria-label={dayLabel}
                 >
                   <span style={styles.barCount}>{day.count}</span>
-                  <div style={styles.barTrack}>
+                  <div
+                    style={{
+                      ...styles.barTrack,
+                      border: isToday ? '1px solid rgba(124, 136, 235, 0.45)' : '1px solid transparent',
+                    }}
+                  >
                     <div
                       style={{
                         ...styles.barFill,
@@ -269,7 +278,15 @@ const VisitCounter = () => {
                       }}
                     />
                   </div>
-                  <span style={styles.barDate}>{day.label}</span>
+                  <span
+                    style={{
+                      ...styles.barDate,
+                      color: isToday ? 'var(--accent-light)' : undefined,
+                      opacity: isToday ? 1 : 0.75,
+                    }}
+                  >
+                    {isToday ? 'TODAY' : day.label}
+                  </span>
                 </div>
               );
             })}

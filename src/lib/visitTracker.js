@@ -250,9 +250,19 @@ async function trackWithCustomEndpoint({ url }, alreadyCounted) {
     });
   }
 
-  const todayCount = parseNonNegativeNumber(data?.today ?? data?.todayVisits ?? data?.today_count);
-  const weekCount = parseNonNegativeNumber(data?.week ?? data?.weekVisits ?? data?.week_count);
   const dailySeries = normalizeCustomDailySeries(data?.daily);
+  const derivedTodayCount =
+    dailySeries.length > 0 ? dailySeries[dailySeries.length - 1].count : null;
+  const derivedWeekCount =
+    dailySeries.length > 0
+      ? dailySeries.reduce((sum, day) => sum + day.count, 0)
+      : null;
+  const todayCount =
+    parseNonNegativeNumber(data?.today ?? data?.todayVisits ?? data?.today_count) ??
+    derivedTodayCount;
+  const weekCount =
+    parseNonNegativeNumber(data?.week ?? data?.weekVisits ?? data?.week_count) ??
+    derivedWeekCount;
 
   return {
     count,

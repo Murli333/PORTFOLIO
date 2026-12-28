@@ -297,7 +297,10 @@ const ProjectGallery = () => {
               <button
                 type="button"
                 className="pc-search-clear mono"
-                onClick={() => setSearchQuery('')}
+                onClick={() => {
+                  setSearchQuery('');
+                  searchInputRef.current?.focus();
+                }}
                 aria-label="Clear search filter"
               >
                 <FiX size={13} aria-hidden="true" />
@@ -381,7 +384,10 @@ const ProjectGallery = () => {
         )}
 
         <p className="pc-sr-only" aria-live="polite">
-          Showing {visibleProjects.length} of {PROJECTS.length} projects.
+          Showing {visibleProjects.length} of {PROJECTS.length} projects
+          {activeFilter !== 'All' ? ` in ${activeFilter}` : ''}
+          {searchQuery.trim() ? ` matching “${searchQuery.trim()}”` : ''}
+          {sortBy === 'views' ? ', sorted by most viewed' : ''}.
         </p>
       </motion.header>
 
@@ -406,11 +412,33 @@ const ProjectGallery = () => {
       ) : (
         <div className="pc-empty glass-panel" role="status">
           <p className="mono">
-            No builds match the current filter{searchQuery ? ` “${searchQuery.trim()}”` : ''}.
+            No builds match{' '}
+            {activeFilter !== 'All' && searchQuery.trim()
+              ? `category “${activeFilter}” and query “${searchQuery.trim()}”`
+              : activeFilter !== 'All'
+                ? `category “${activeFilter}”`
+                : searchQuery.trim()
+                  ? `query “${searchQuery.trim()}”`
+                  : 'the current filter'}
+            .
           </p>
-          <button type="button" className="pc-btn mono" onClick={handleResetFilters}>
-            reset filters
-          </button>
+          <div className="pc-actions">
+            {activeFilter !== 'All' && searchQuery.trim().length > 0 && (
+              <button
+                type="button"
+                className="pc-btn mono"
+                onClick={() => {
+                  setSearchQuery('');
+                  searchInputRef.current?.focus();
+                }}
+              >
+                clear search
+              </button>
+            )}
+            <button type="button" className="pc-btn mono" onClick={handleResetFilters}>
+              reset filters
+            </button>
+          </div>
         </div>
       )}
 
