@@ -33,14 +33,25 @@ const ProjectModal = ({
   const dialogRef = useRef(null);
   const closeBtnRef = useRef(null);
   const copyTimerRef = useRef(null);
+  const swipeStartRef = useRef(null);
   const [copied, setCopied] = useState(false);
   const handlersRef = useRef({ onPrev, onNext, onFirst, onLast, onClose, canNavigate });
   handlersRef.current = { onPrev, onNext, onFirst, onLast, onClose, canNavigate };
 
   useEffect(() => {
     setCopied(false);
+    if (copyTimerRef.current) {
+      window.clearTimeout(copyTimerRef.current);
+      copyTimerRef.current = null;
+    }
     if (dialogRef.current && dialogRef.current.scrollTop > 0) {
-      dialogRef.current.scrollTo({ top: 0, behavior: 'smooth' });
+      const prefersReducedMotion =
+        typeof window.matchMedia === 'function' &&
+        window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      dialogRef.current.scrollTo({
+        top: 0,
+        behavior: prefersReducedMotion ? 'auto' : 'smooth',
+      });
     }
   }, [project.slug]);
 
@@ -140,6 +151,34 @@ const ProjectModal = ({
     copyTimerRef.current = window.setTimeout(() => setCopied(false), 1800);
   };
 
+  const handleTouchStart = (e) => {
+    if (!canNavigate || e.touches.length !== 1) {
+      swipeStartRef.current = null;
+      return;
+    }
+    if (e.target?.closest?.('a, button, input, textarea, select')) {
+      swipeStartRef.current = null;
+      return;
+    }
+    const touch = e.touches[0];
+    swipeStartRef.current = { x: touch.clientX, y: touch.clientY };
+  };
+
+  const handleTouchEnd = (e) => {
+    const start = swipeStartRef.current;
+    swipeStartRef.current = null;
+    if (!start || !canNavigate || e.changedTouches.length !== 1) return;
+    const touch = e.changedTouches[0];
+    const deltaX = touch.clientX - start.x;
+    const deltaY = touch.clientY - start.y;
+    if (Math.abs(deltaX) < 60 || Math.abs(deltaX) < Math.abs(deltaY) * 1.5) return;
+    if (deltaX < 0) {
+      onNext?.();
+    } else {
+      onPrev?.();
+    }
+  };
+
   return (
     <motion.div
       className="pc-modal-backdrop"
@@ -160,6 +199,11 @@ const ProjectModal = ({
         exit={{ opacity: 0, y: 16, scale: 0.98 }}
         transition={{ duration: 0.28, ease: [0.16, 1, 0.3, 1] }}
         onClick={(e) => e.stopPropagation()}
+        onTouchStart={handleTouchStart}
+        onTouchEnd={handleTouchEnd}
+        onTouchCancel={() => {
+          swipeStartRef.current = null;
+        }}
       >
         <div className="pc-modal-topbar">
           <div className="pc-modal-id mono">

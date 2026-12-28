@@ -348,11 +348,20 @@ function readCachedDbSnapshot() {
   const count = parseNonNegativeNumber(cached.count);
   if (count === null) return null;
 
+  const normalizedSeries = normalizeCustomDailySeries(cached.dailySeries);
+  const hasSeries = normalizedSeries.length > 0;
+  const todayCount = hasSeries
+    ? normalizedSeries[normalizedSeries.length - 1].count
+    : parseNonNegativeNumber(cached.todayCount);
+  const weekCount = hasSeries
+    ? normalizedSeries.reduce((sum, day) => sum + day.count, 0)
+    : parseNonNegativeNumber(cached.weekCount);
+
   return {
     count,
-    todayCount: parseNonNegativeNumber(cached.todayCount),
-    weekCount: parseNonNegativeNumber(cached.weekCount),
-    dailySeries: Array.isArray(cached.dailySeries) ? cached.dailySeries : [],
+    todayCount,
+    weekCount,
+    dailySeries: normalizedSeries,
     syncedAt: typeof cached.syncedAt === 'string' ? cached.syncedAt : null,
   };
 }
