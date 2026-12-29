@@ -13,7 +13,13 @@ function formatSyncTime(isoString) {
   if (!isoString) return null;
   const parsed = new Date(isoString);
   if (Number.isNaN(parsed.getTime())) return null;
-  return `${parsed.toISOString().slice(11, 16)} UTC`;
+  const iso = parsed.toISOString();
+  const timePart = `${iso.slice(11, 16)} UTC`;
+  const todayUtc = new Date().toISOString().slice(0, 10);
+  if (iso.slice(0, 10) !== todayUtc) {
+    return `${iso.slice(5, 10).replace('-', '/')} ${timePart}`;
+  }
+  return timePart;
 }
 
 const FALLBACK_REASON_LABELS = {

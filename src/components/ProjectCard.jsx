@@ -115,7 +115,12 @@ const ProjectCard = ({
 
   const handleMove = (e) => {
     if (e.pointerType === 'touch') return;
-    if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+    if (
+      typeof window.matchMedia === 'function' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches
+    ) {
+      return;
+    }
 
     const { clientX, clientY } = e;
     if (rafRef.current) {
@@ -320,7 +325,7 @@ const ProjectCard = ({
           aria-label={`Inspect ${project.title} case study`}
         >
           <div className="pc-frame">
-            <img src={project.image} alt={`${project.title} preview`} loading="lazy" />
+            <img src={project.image} alt={`${project.title} preview`} loading="lazy" decoding="async" />
             <div className="pc-scan" />
             <div className="pc-spot" />
             <span className="pc-frame-badge mono">
@@ -336,7 +341,12 @@ const ProjectCard = ({
           <span>FIG.{project.id}</span>
           <span className="pc-rule" />
           {typeof viewCount === 'number' && viewCount > 0 && (
-            <span className="pc-figure-views" title="Case study views">
+            <span
+              className="pc-figure-views"
+              title="Case study views"
+              aria-label={`${viewCount.toLocaleString('en-US')} case study ${viewCount === 1 ? 'view' : 'views'}`}
+              style={{ fontVariantNumeric: 'tabular-nums' }}
+            >
               <FiEye size={11} aria-hidden="true" /> {viewCount.toLocaleString('en-US')}
             </span>
           )}

@@ -578,6 +578,7 @@ export async function recordProjectView(projectId) {
 
       if (alreadyDbViewed) {
         const counts = await fetchProjectViewCounts();
+        notifyProjectViewListeners(counts, getPendingProjectViewCount(), true);
         return {
           count: counts[projectId] ?? null,
           source: 'database',
