@@ -174,8 +174,8 @@ async function fetchSupabaseDailySummary({ url, key }) {
     if (!Array.isArray(rows)) return { todayCount: null, weekCount: null, dailySeries: [] };
 
     const dailyMap = rows.reduce((acc, row) => {
-      if (row?.visit_date) {
-        acc[row.visit_date] = parseNonNegativeNumber(row.visit_count, 0);
+      if (typeof row?.visit_date === 'string' && row.visit_date.length >= 10) {
+        acc[row.visit_date.slice(0, 10)] = parseNonNegativeNumber(row.visit_count, 0);
       }
       return acc;
     }, {});
@@ -213,7 +213,12 @@ async function trackWithSupabase({ url, key }, alreadyCounted) {
     }
 
     const rows = await res.json();
-    totalCount = parseNonNegativeNumber(rows?.[0]?.visit_count);
+    if (!Array.isArray(rows)) {
+      throw createDbError('Supabase returned an invalid metrics payload', {
+        code: 'INVALID_RESPONSE',
+      });
+    }
+    totalCount = parseNonNegativeNumber(rows[0]?.visit_count);
   }
 
   if (totalCount === null) {

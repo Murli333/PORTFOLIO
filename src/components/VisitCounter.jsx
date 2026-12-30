@@ -347,12 +347,14 @@ const styles = {
   value: {
     color: 'var(--text-primary)',
     fontWeight: '700',
+    fontVariantNumeric: 'tabular-nums',
   },
   subStat: {
     fontSize: '0.68rem',
     paddingLeft: '8px',
     borderLeft: '1px solid var(--glass-border-hover)',
     color: 'var(--text-secondary)',
+    fontVariantNumeric: 'tabular-nums',
   },
   mode: {
     fontSize: '0.65rem',
@@ -368,6 +370,7 @@ const styles = {
     border: '1px solid rgba(245, 185, 66, 0.45)',
     background: 'rgba(245, 185, 66, 0.12)',
     color: '#f5b942',
+    fontVariantNumeric: 'tabular-nums',
   },
   toggleBtn: {
     display: 'inline-flex',
@@ -390,9 +393,10 @@ const styles = {
   },
   panelHeader: {
     display: 'flex',
+    flexWrap: 'wrap',
     justifyContent: 'space-between',
     alignItems: 'center',
-    gap: '12px',
+    gap: '8px 12px',
     marginBottom: '10px',
     letterSpacing: '0.06em',
   },
@@ -415,9 +419,10 @@ const styles = {
   },
   panelFooter: {
     display: 'flex',
+    flexWrap: 'wrap',
     justifyContent: 'space-between',
     alignItems: 'center',
-    gap: '10px',
+    gap: '6px 10px',
     marginTop: '10px',
     paddingTop: '8px',
     borderTop: '1px solid var(--glass-border)',
@@ -440,6 +445,7 @@ const styles = {
   barCount: {
     fontSize: '0.62rem',
     color: 'var(--text-primary)',
+    fontVariantNumeric: 'tabular-nums',
   },
   barTrack: {
     width: '100%',
