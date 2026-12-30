@@ -28,6 +28,20 @@ function isValidRelativeApiPath(value) {
   return typeof value === 'string' && value.startsWith('/') && !value.startsWith('//');
 }
 
+function isServiceRoleKey(key) {
+  if (key.startsWith('sb_secret_')) return true;
+  const parts = key.split('.');
+  if (parts.length !== 3 || typeof atob !== 'function') return false;
+  try {
+    const base64 = parts[1].replace(/-/g, '+').replace(/_/g, '/');
+    const padded = base64.padEnd(base64.length + ((4 - (base64.length % 4)) % 4), '=');
+    const payload = JSON.parse(atob(padded));
+    return payload?.role === 'service_role';
+  } catch {
+    return false;
+  }
+}
+
 /**
  * Read and validate Supabase configuration from Vite environment variables.
  * Returns null if credentials are missing or still set to placeholder values.
@@ -41,7 +55,7 @@ export function getSupabaseConfig() {
     Boolean(url && key) &&
     isValidHttpUrl(url) &&
     !/\s/.test(key) &&
-    !key.startsWith('sb_secret_') &&
+    !isServiceRoleKey(key) &&
     !url.includes('your-project-ref') &&
     !key.includes('your-supabase-anon-key') &&
     !key.includes('your_supabase_anon_key') &&

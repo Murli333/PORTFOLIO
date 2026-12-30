@@ -681,7 +681,7 @@ export async function syncPendingProjectViews() {
       const synced = readSessionStringArray(SESSION_DB_PROJECTS_KEY);
 
       for (const projectId of pending) {
-        if (synced.includes(projectId)) {
+        if (typeof projectId !== 'string' || !projectId.trim() || synced.includes(projectId)) {
           removeFromSessionStringArray(SESSION_PENDING_DB_PROJECTS_KEY, projectId);
           continue;
         }
