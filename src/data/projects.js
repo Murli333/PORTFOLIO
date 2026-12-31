@@ -157,6 +157,82 @@ export const PROJECTS = [
     link: 'https://share.streamlit.io/-/auth/app?redirect_uri=https%3A%2F%2Fcinematch21333.streamlit.app%2F',
     image: '/proj2.jpg',
   },
+  {
+    id: '04',
+    slug: 'scamlens',
+    codename: 'SCAMLENS',
+    year: '2026',
+    title: 'ScamLens',
+    subtitle: 'AI Digital Fraud Detection Assistant',
+    category: 'Cybersecurity · ML & Explainable AI',
+    filterTag: 'Security & ML',
+    role: 'Team Build · LeanInHack',
+    status: { label: 'Shipped', tone: 'done' },
+    outcome:
+      'Combines dual-core calibrated ML classifiers, OCR, and 16 Indian scam signal rules into a 0–100% explainable risk score with low false positives.',
+    motivation:
+      'Instant payment and messaging scams—fake KYC, UPI collect fraud, electricity threats, and digital arrest calls—bypass simple keyword spam filters and rely on urgency.',
+    novelty:
+      'Instead of black-box spam flags, ScamLens fuses TF-IDF text classification, 24-feature URL phishing detection, and versioned blocklist/allowlist heuristics into plain-language "why this is suspicious" explanations and actionable safety steps.',
+    desc: 'Multimodal digital safety assistant that inspects suspicious SMS, WhatsApp messages, URLs, and screenshots to deliver a calibrated 0–100% risk score with plain-language explanations.',
+    overview:
+      'Built for LeanInHack, ScamLens protects users from evolving digital fraud in India by combining calibrated Machine Learning models, heuristic scam signals, structural URL inspection, and OCR screenshot extraction inside a mobile-first Streamlit interface and PWA frontend.',
+    features: [
+      {
+        label: 'Dual-core ML engine',
+        detail:
+          'Pairs a TF-IDF + calibrated Logistic Regression text classifier (99.33% accuracy, 0.55% FPR) with a 24-feature Random Forest URL phishing detector (99.50% accuracy, 1.61% FPR).',
+      },
+      {
+        label: 'Indian scam signal rules',
+        detail:
+          'Covers 16 threat signals including fake KYC, UPI collect fraud, digital arrest impersonation, parcel/customs threats, electricity cutoffs, and task/job scams.',
+      },
+      {
+        label: 'Multimodal input & OCR',
+        detail:
+          'Handles Unicode homoglyph and Hinglish deobfuscation, lexical URL inspection, and OCR extraction for uploaded screenshots.',
+      },
+      {
+        label: 'Explainable risk fusion',
+        detail:
+          'Outputs Safe (0–39%), Suspicious (40–69%), or Scam (70–100%) verdicts with plain-language reasons and next-step safety guidance.',
+      },
+    ],
+    highlights: [
+      'Subdomain-aware blocklist (40+ phishing domains) and allowlist (48 trusted domains) to avoid flagging legitimate bank OTPs or government alerts.',
+      'Evaluated on 61 ground-truth tune/holdout cases alongside unit and end-to-end integration test suites.',
+      'Includes both a Streamlit consumer app and a responsive mobile-first PWA frontend.',
+    ],
+    metrics: [
+      { value: 99.33, decimals: 2, suffix: '%', label: 'text classifier accuracy' },
+      { value: 99.5, decimals: 2, suffix: '%', label: 'URL phishing accuracy' },
+      { value: 16, label: 'scam signal rules' },
+      { value: 61, label: 'eval benchmark cases' },
+    ],
+    pipeline: [
+      'SMS / URL / Screenshot',
+      'OCR & Parser',
+      'TF-IDF + RF Models',
+      'Heuristic Signals',
+      'Risk Fusion',
+      'Streamlit UI',
+    ],
+    tech: [
+      'Python',
+      'Scikit-learn',
+      'TF-IDF',
+      'Logistic Regression',
+      'Random Forest',
+      'Tesseract OCR',
+      'Pillow',
+      'Streamlit',
+      'PWA',
+    ],
+    github: 'https://github.com/Murli333/LeanInHack',
+    link: null,
+    image: '/scamlens.jpg',
+  },
 ];
 
 export const PROJECT_FILTERS = ['All', ...new Set(PROJECTS.map((project) => project.filterTag))];
