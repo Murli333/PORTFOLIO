@@ -25,7 +25,11 @@ function App() {
     // Add mobile gradient background class dynamically if mobile
     const checkMobile = () => {
       const bg = document.getElementById('mobile-bg');
-      if (window.innerWidth <= 768 || window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+      if (
+        window.innerWidth <= 768 ||
+        (typeof window.matchMedia === 'function' &&
+          window.matchMedia('(prefers-reduced-motion: reduce)').matches)
+      ) {
         if (bg) bg.style.display = 'block';
       } else {
         if (bg) bg.style.display = 'none';
@@ -50,7 +54,7 @@ function App() {
             <Canvas3D />
           </motion.div>
           
-          <div style={styles.nav}>
+          <header style={styles.nav}>
             <motion.div 
               initial={{ y: -50, opacity: 0 }}
               animate={{ y: 0, opacity: 1 }}
@@ -61,13 +65,13 @@ function App() {
               <div style={styles.navProfile}>
                 <span className="mono" style={{ fontWeight: '700', fontSize: '1rem', letterSpacing: '0.05em' }}>M.MISHRA</span>
               </div>
-              <div style={styles.navLinks}>
+              <nav aria-label="Primary navigation" style={styles.navLinks}>
                 <a href="#work" style={styles.link} className="mono">/work</a>
                 <a href="#experience" style={styles.link} className="mono">/skills</a>
                 <a href="#contact" style={styles.link} className="mono">/contact</a>
-              </div>
+              </nav>
             </motion.div>
-          </div>
+          </header>
 
           <main>
             <motion.div style={{ y: yHero, opacity: opacityHero }}>

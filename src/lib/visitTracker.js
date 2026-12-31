@@ -202,35 +202,49 @@ async function trackWithSupabase({ url, key }, alreadyCounted) {
     }
 
     totalCount = parseNonNegativeNumber(await res.json());
-  } else {
-    const res = await fetchWithTimeout(
-      `${url}/rest/v1/portfolio_metrics?id=eq.main&select=visit_count`,
-      { headers }
-    );
-
-    if (!res.ok) {
-      throw createDbError(`Supabase query failed with status ${res.status}`, { status: res.status });
+    if (totalCount === null) {
+      throw createDbError('Supabase returned an invalid visit count', { code: 'INVALID_RESPONSE' });
     }
 
-    const rows = await res.json();
-    if (!Array.isArray(rows)) {
-      throw createDbError('Supabase returned an invalid metrics payload', {
-        code: 'INVALID_RESPONSE',
-      });
-    }
-    totalCount = parseNonNegativeNumber(rows[0]?.visit_count);
+    const { todayCount, weekCount, dailySeries } = await fetchSupabaseDailySummary({ url, key });
+    return {
+      count: totalCount,
+      todayCount,
+      weekCount,
+      dailySeries,
+      source: 'database',
+      provider: 'supabase',
+      fallback: false,
+    };
   }
 
+  const [metricsRes, dailySummary] = await Promise.all([
+    fetchWithTimeout(`${url}/rest/v1/portfolio_metrics?id=eq.main&select=visit_count`, { headers }),
+    fetchSupabaseDailySummary({ url, key }),
+  ]);
+
+  if (!metricsRes.ok) {
+    throw createDbError(`Supabase query failed with status ${metricsRes.status}`, {
+      status: metricsRes.status,
+    });
+  }
+
+  const rows = await metricsRes.json();
+  if (!Array.isArray(rows)) {
+    throw createDbError('Supabase returned an invalid metrics payload', {
+      code: 'INVALID_RESPONSE',
+    });
+  }
+  totalCount = parseNonNegativeNumber(rows[0]?.visit_count);
   if (totalCount === null) {
     throw createDbError('Supabase returned an invalid visit count', { code: 'INVALID_RESPONSE' });
   }
 
-  const { todayCount, weekCount, dailySeries } = await fetchSupabaseDailySummary({ url, key });
   return {
     count: totalCount,
-    todayCount,
-    weekCount,
-    dailySeries,
+    todayCount: dailySummary.todayCount,
+    weekCount: dailySummary.weekCount,
+    dailySeries: dailySummary.dailySeries,
     source: 'database',
     provider: 'supabase',
     fallback: false,

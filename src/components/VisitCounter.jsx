@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import { FiBarChart2, FiChevronDown, FiChevronUp, FiEye, FiRefreshCw } from 'react-icons/fi';
 import { getDatabaseCapabilities } from '../lib/dbConfig';
 import {
@@ -34,6 +34,8 @@ const VisitCounter = () => {
   const [expanded, setExpanded] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const [pendingViews, setPendingViews] = useState(() => getPendingProjectViewCount());
+  const toggleBtnRef = useRef(null);
+  const panelRef = useRef(null);
   const [state, setState] = useState({
     loading: true,
     count: null,
@@ -96,7 +98,13 @@ const VisitCounter = () => {
 
     const handleKeyDown = (e) => {
       if (e.key === 'Escape') {
+        const shouldRestoreFocus =
+          panelRef.current?.contains(document.activeElement) ||
+          document.activeElement === document.body;
         setExpanded(false);
+        if (shouldRestoreFocus) {
+          toggleBtnRef.current?.focus();
+        }
       }
     };
 
@@ -207,6 +215,7 @@ const VisitCounter = () => {
         <span style={styles.mode}>{badgeLabel}</span>
         {hasSeries && (
           <button
+            ref={toggleBtnRef}
             type="button"
             className="mono"
             style={styles.toggleBtn}
@@ -224,6 +233,7 @@ const VisitCounter = () => {
 
       {expanded && hasSeries && (
         <div
+          ref={panelRef}
           id="visit-telemetry-panel"
           className="glass-panel mono"
           style={styles.panel}
@@ -245,9 +255,14 @@ const VisitCounter = () => {
               <button
                 type="button"
                 className="mono"
-                style={styles.refreshBtn}
+                style={{
+                  ...styles.refreshBtn,
+                  opacity: refreshing ? 0.6 : 1,
+                  cursor: refreshing ? 'wait' : 'pointer',
+                }}
                 onClick={handleRefresh}
                 disabled={refreshing}
+                aria-busy={refreshing}
                 aria-label="Re-sync visit telemetry"
                 title="Re-sync visit telemetry"
               >
